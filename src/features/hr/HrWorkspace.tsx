@@ -34,7 +34,6 @@ import { useRemote } from '../live/useRemote';
 import {
   liveHrAdapter,
   payrollPaid,
-  payrollStatus,
   rupees,
   type HrAdapter,
   type HrPayroll,
@@ -46,6 +45,7 @@ import HrSettingsPanel from './HrSettingsPanel';
 import SalaryAdvanceOverviewModal from './SalaryAdvanceOverviewModal';
 import { AttendanceDialog, LeaveDialog, PaymentDialog, PayrollDialog, Payslip } from './HrActions';
 import { PaySalaryDialog, BulkPaySalaryDialog, getStaffAttendanceSummary, AttendanceIssuesSection } from './PaySalaryDialog';
+import TeacherSalaryView from './TeacherSalaryView';
 import { HrForm } from './HrForms';
 import { formatCalendarDate, titleCase } from '../../lib/displayFormat';
 import './hr.css';
@@ -154,14 +154,15 @@ export function HrWorkspace({
       },
       [onMonthChange, setInternalMonth],
     ),
-    [tab, setTab] = useState(
+    [internalTab, setTab] = useState(
       section ??
         (permissions.includes('payroll.view')
           ? 'salary'
           : permissions.includes('attendance.manage')
             ? 'attendance'
             : 'self'),
-    );
+    ),
+    tab = section ?? internalTab;
   const can = (p: string) => permissions.includes(p),
     self = tab === 'self' || tab === 'leaves';
   const allowed = settings
@@ -436,11 +437,17 @@ function HrContent({
   const [salaryStatusFilter, setSalaryStatusFilter] = useState<'all' | 'paid' | 'pending' | 'overdue' | 'setup_pending'>('all');
   const [attendanceStatusFilter, setAttendanceStatusFilter] = useState('all');
   const initialStaff = data.staff.find((p) => p.id === params.get('setupSalary'));
-  const selfView = ['attendance', 'requests', 'leave', 'salary', 'profile'].includes(
-    params.get('view') || '',
-  )
-    ? params.get('view')!
-    : 'salary';
+  const requestedView = params.get('view') || '';
+  const selfView: 'attendance' | 'requests' | 'leave' | 'salary' | 'profile' =
+    params.get('register') === 'self' || requestedView === 'attendance'
+      ? 'attendance'
+      : requestedView === 'profile'
+      ? 'profile'
+      : requestedView === 'leave' && tab !== 'self'
+      ? 'leave'
+      : requestedView === 'requests' && tab !== 'self'
+      ? 'requests'
+      : 'salary';
   const [selectedStaff, setSelectedStaff] = useState(params.get('staff') || '');
   const requestedDate = params.get('date') || '';
   const initialDate =
@@ -1128,40 +1135,12 @@ function HrContent({
           </section>
         )}
         {tab === 'self' && selfView === 'salary' && (
-          <>
-            <div className="hr-personal-salary">
-              {data.payroll.length ? (
-                data.payroll.map((item) => (
-                  <div key={item.id} className="hr-personal-salary-card">
-                    <Badge>{payrollStatus(item, data)}</Badge>
-                    <dl className="hr-breakdown">
-                      <div>
-                        <dt>Net salary</dt>
-                        <dd>{rupees(item.net)}</dd>
-                      </div>
-                      <div>
-                        <dt>Paid</dt>
-                        <dd>{rupees(payrollPaid(item, data))}</dd>
-                      </div>
-                      <div>
-                        <dt>Outstanding</dt>
-                        <dd>{rupees(item.net - payrollPaid(item, data))}</dd>
-                      </div>
-                      <div>
-                        <dt>Due date</dt>
-                        <dd>{formatCalendarDate(item.dueDate)}</dd>
-                      </div>
-                    </dl>
-                    <Button variant="secondary" onClick={() => setAction({ kind: 'slip', item })}>
-                      Statement
-                    </Button>
-                  </div>
-                ))
-              ) : (
-                <p>Your salary has not been prepared for this month.</p>
-              )}
-            </div>
-          </>
+          <TeacherSalaryView
+            data={data}
+            month={month}
+            onMonthChange={changeMonth}
+            onViewPayslip={(slipItem) => setAction({ kind: 'slip', item: slipItem })}
+          />
         )}
         {tab === 'salary' ? (
           <div className="table-wrap" ref={salaryExpensesTableWrapRef}>

@@ -672,6 +672,12 @@
   display: none !important;
 }
 
+/* Hide duplicate calendar leave button on desktop (desktop uses the green header action button) */
+.hr-request-leave-desktop,
+.hr-calendar-actions {
+  display: none !important;
+}
+
 /* Mobile View specific optimizations (Keeps Desktop intact) */
 @media (max-width: 768px), (orientation: landscape) and (max-height: 550px) {
   /* Month controls & Submit ARS header row on mobile */
