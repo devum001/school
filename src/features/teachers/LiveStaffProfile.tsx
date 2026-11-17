@@ -89,7 +89,8 @@ export default function LiveStaffProfile() {
   );
   const state = useRemote(load),
     adapter = useMemo(() => liveHrAdapter(schoolId), [schoolId]);
-  const [action, setAction] = useState(''),
+  const [leaveTabFilter, setLeaveTabFilter] = useState<'leaves' | 'ars'>('leaves'),
+    [action, setAction] = useState(''),
     [leave, setLeave] = useState<HrWorkspace['leaves'][number]>(),
     [slip, setSlip] = useState<HrWorkspace['payroll'][number]>(),
     [isGeneratingDraft, setIsGeneratingDraft] = useState(false),
@@ -293,8 +294,7 @@ export default function LiveStaffProfile() {
               const accruedDays =
                 (usage?.accruedDays ?? (monthlyAllowance * 12)) +
                 (usage?.openingPaidLeaves !== undefined ? 0 : openingPaidLeaves);
-              const usedPaidDays = usage?.approvedLeaveDays ?? usage?.used ?? 0;
-              const balanceDays =
+                            const balanceDays =
                 usage?.balanceDays !== undefined
                   ? usage.balanceDays + (usage?.openingPaidLeaves !== undefined ? 0 : openingPaidLeaves)
                   : Math.max(0, accruedDays - (usage?.used ?? 0));
@@ -303,95 +303,114 @@ export default function LiveStaffProfile() {
               const staffArs = (data.attendanceRequests ?? []).filter((r) => r.staffId === person.id);
 
               return (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  {/* Leave Requests & History with Leave Balance in Header */}
-                  <Panel
-                    title="Leave Requests & Dates Breakdown"
-                    subtitle={`Total records: ${staffLeaves.length} · Used: ${usedPaidDays} day(s) · Free paid leaves: ${staffLeaves.filter((l) => l.status === 'approved' && l.paid).length} · Unpaid / LWP: ${staffLeaves.filter((l) => l.status === 'approved' && !l.paid).length}${openingPaidLeaves > 0 ? ` · Opening leave: ${openingPaidLeaves} day(s)` : ''}`}
-                    action={
+                <Panel
+                  title="Leave & Attendance"
+                  subtitle={`${staffLeaves.length} leave(s)${staffArs.length > 0 ? ` · ${staffArs.length} ARS regularization(s)` : ''}${openingPaidLeaves > 0 ? ` · Opening: ${openingPaidLeaves} day(s)` : ''}`}
+                  action={
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      {/* Modern Sleek Leave Balance Pill */}
                       <div
                         style={{
-                          display: 'flex',
+                          display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '12px',
-                          flexWrap: 'wrap',
+                          gap: '6px',
+                          background: '#f0fdf4',
+                          border: '1px solid #bbf7d0',
+                          borderRadius: '20px',
+                          padding: '5px 14px',
                         }}
                       >
-                        {/* Light Green Leave Balance Badge */}
-                        <div
+                        <span style={{ fontSize: '13px', color: '#166534', fontWeight: 500 }}>
+                          Leave Balance:
+                        </span>
+                        <span style={{ fontSize: '14px', fontWeight: 700, color: '#15803d' }}>
+                          {balanceDays} {balanceDays === 1 ? 'day' : 'days'}
+                        </span>
+                      </div>
+
+                      {/* Dark Green Request Leave Button */}
+                      {(can('leave.approve') || can('attendance.manage') || can('attendance.self')) && (
+                        <button
+                          type="button"
+                          className="button"
                           style={{
+                            background: '#15803d',
+                            borderColor: '#15803d',
+                            color: '#ffffff',
+                            fontWeight: 600,
+                            borderRadius: '8px',
+                            padding: '7px 16px',
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: '8px',
-                            background: '#f0fdf4',
-                            border: '1px solid #86efac',
-                            borderRadius: '8px',
-                            padding: '6px 14px',
-                            boxShadow: '0 1px 2px rgba(22, 101, 52, 0.05)',
+                            gap: '6px',
+                            cursor: 'pointer',
+                            fontSize: '13px',
                           }}
+                          onClick={() => setIsRequestingLeave(true)}
                         >
-                          <span
-                            style={{
-                              fontSize: '12px',
-                              fontWeight: 600,
-                              color: '#166534',
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.5px',
-                            }}
-                          >
-                            Leave Balance:
-                          </span>
-                          <span
-                            style={{
-                              fontSize: '16px',
-                              fontWeight: 700,
-                              color: '#15803d',
-                            }}
-                          >
-                            {balanceDays} {balanceDays === 1 ? 'day' : 'days'}
-                          </span>
-                        </div>
+                          + Request Leave
+                        </button>
+                      )}
+                    </div>
+                  }
+                >
+                  {/* 2 Sub Tabs: Leaves and ARS Regularization */}
+                  <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+                    <button
+                      type="button"
+                      style={{
+                        padding: '6px 16px',
+                        borderRadius: '20px',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        border: leaveTabFilter === 'leaves' ? '1px solid #0f172a' : '1px solid #e2e8f0',
+                        background: leaveTabFilter === 'leaves' ? '#0f172a' : '#ffffff',
+                        color: leaveTabFilter === 'leaves' ? '#ffffff' : '#64748b',
+                        transition: 'all 0.15s ease',
+                      }}
+                      onClick={() => setLeaveTabFilter('leaves')}
+                    >
+                      Leaves ({staffLeaves.length})
+                    </button>
+                    <button
+                      type="button"
+                      style={{
+                        padding: '6px 16px',
+                        borderRadius: '20px',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        border: leaveTabFilter === 'ars' ? '1px solid #0f172a' : '1px solid #e2e8f0',
+                        background: leaveTabFilter === 'ars' ? '#0f172a' : '#ffffff',
+                        color: leaveTabFilter === 'ars' ? '#ffffff' : '#64748b',
+                        transition: 'all 0.15s ease',
+                      }}
+                      onClick={() => setLeaveTabFilter('ars')}
+                    >
+                      ARS Regularization ({staffArs.length})
+                    </button>
+                  </div>
 
-                        {/* Dark Green Request Leave Button */}
-                        {(can('leave.approve') || can('attendance.manage') || can('attendance.self')) && (
-                          <button
-                            type="button"
-                            className="button"
-                            style={{
-                              background: '#15803d',
-                              borderColor: '#15803d',
-                              color: '#ffffff',
-                              fontWeight: 600,
-                              borderRadius: '8px',
-                              padding: '8px 16px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              cursor: 'pointer',
-                            }}
-                            onClick={() => setIsRequestingLeave(true)}
-                          >
-                            + Request Leave
-                          </button>
-                        )}
-                      </div>
-                    }
-                  >
+                  {/* Tab 1: Leaves Table */}
+                  {leaveTabFilter === 'leaves' && (
                     <div className="table-wrap">
                       <table>
                         <thead>
                           <tr>
-                            <th>Dates Requested</th>
-                            <th>Salary & Quota Treatment</th>
-                            <th>Reason & Category</th>
+                            <th>Dates</th>
+                            <th>Type</th>
+                            <th>Salary</th>
+                            <th>Reason</th>
                             <th>Status</th>
-                            <th>Actions</th>
+                            <th>Action</th>
                           </tr>
                         </thead>
                         <tbody>
                           {staffLeaves.map((l) => {
                             const isApproved = l.status === 'approved';
                             const isPaid = l.paid;
+                            const daysCount = l.approvedDates?.length || (l.units === 1 ? 1 : 0.5);
                             return (
                               <tr key={l.id}>
                                 <td>
@@ -399,121 +418,44 @@ export default function LiveStaffProfile() {
                                     {formatCalendarDate(l.start)}
                                     {l.start !== l.end && ` – ${formatCalendarDate(l.end)}`}
                                   </div>
+                                </td>
+                                <td>
+                                  <div style={{ fontWeight: 600, color: '#334155', textTransform: 'capitalize' }}>
+                                    {l.kind || 'Casual'}
+                                  </div>
                                   <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
                                     {l.units === 1 ? 'Full day' : 'Half day'}
                                     {l.approvedDates && l.approvedDates.length > 0 && (
-                                      <span> · {l.approvedDates.length} approved day(s)</span>
+                                      <span> · {daysCount} day(s)</span>
                                     )}
                                   </div>
                                 </td>
                                 <td>
                                   {isApproved ? (
                                     isPaid ? (
-                                      <div>
-                                        <span
-                                          style={{
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '4px',
-                                            padding: '2px 8px',
-                                            borderRadius: '9999px',
-                                            background: '#dcfce7',
-                                            color: '#15803d',
-                                            fontSize: '12px',
-                                            fontWeight: 600,
-                                          }}
-                                        >
-                                          ✓ Free Leave (Paid Quota Used)
-                                        </span>
-                                        <div style={{ fontSize: '11.5px', color: '#166534', marginTop: '3px' }}>
-                                          No salary deduction · Paid by school
-                                        </div>
-                                        {l.approvedDates && l.approvedDates.length > 0 && (
-                                          <div style={{ fontSize: '11px', color: '#475569', marginTop: '2px' }}>
-                                            <strong>Free leave dates:</strong> {l.approvedDates.map(formatCalendarDate).join(', ')}
-                                          </div>
-                                        )}
+                                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                        <Badge tone="green">Paid Leave</Badge>
+                                        <span style={{ fontSize: '11.5px', color: '#166534' }}>No deduction</span>
                                       </div>
                                     ) : (
-                                      <div>
-                                        <span
-                                          style={{
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '4px',
-                                            padding: '2px 8px',
-                                            borderRadius: '9999px',
-                                            background: '#fef3c7',
-                                            color: '#b45309',
-                                            fontSize: '12px',
-                                            fontWeight: 600,
-                                          }}
-                                        >
-                                          ⚠ Unpaid Leave (Loss of Pay)
-                                        </span>
-                                        <div style={{ fontSize: '11.5px', color: '#b45309', marginTop: '3px' }}>
-                                          Salary deducted in payroll (LWP)
-                                        </div>
-                                        {l.approvedDates && l.approvedDates.length > 0 && (
-                                          <div style={{ fontSize: '11px', color: '#475569', marginTop: '2px' }}>
-                                            <strong>Unpaid dates:</strong> {l.approvedDates.map(formatCalendarDate).join(', ')}
-                                          </div>
-                                        )}
+                                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                        <Badge tone="amber">Unpaid (LWP)</Badge>
+                                        <span style={{ fontSize: '11.5px', color: '#b45309' }}>Loss of pay</span>
                                       </div>
                                     )
-                                  ) : l.status === 'pending' ? (
-                                    <div>
-                                      <span
-                                        style={{
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          gap: '4px',
-                                          padding: '2px 8px',
-                                          borderRadius: '9999px',
-                                          background: '#f1f5f9',
-                                          color: '#475569',
-                                          fontSize: '12px',
-                                          fontWeight: 600,
-                                        }}
-                                      >
-                                        ⏳ Pending Review
-                                      </span>
-                                      <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '3px' }}>
-                                        Awaiting administrator decision
-                                      </div>
-                                    </div>
-                                  ) : l.status === 'rejected' ? (
-                                    <span
-                                      style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '4px',
-                                        padding: '2px 8px',
-                                        borderRadius: '9999px',
-                                        background: '#fee2e2',
-                                        color: '#b91c1c',
-                                        fontSize: '12px',
-                                        fontWeight: 600,
-                                      }}
-                                    >
-                                      ✕ Rejected
-                                    </span>
                                   ) : (
                                     <span style={{ fontSize: '12px', color: '#64748b' }}>
-                                      {titleCase(l.status)}
+                                      {l.status === 'pending' ? 'Pending decision' : '—'}
                                     </span>
                                   )}
                                 </td>
                                 <td>
-                                  <div style={{ textTransform: 'capitalize', fontWeight: 600, fontSize: '12.5px', color: '#334155' }}>
-                                    {l.kind || 'Casual'}
-                                  </div>
-                                  <div style={{ fontSize: '13px', color: '#0f172a', marginTop: '2px' }}>
+                                  <div style={{ fontSize: '13px', color: '#0f172a' }}>
                                     {l.reason || '—'}
                                   </div>
                                   {l.reviewNote && (
-                                    <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '3px' }}>
-                                      <em>Note: {l.reviewNote}</em>
+                                    <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                                      Note: {l.reviewNote}
                                     </div>
                                   )}
                                 </td>
@@ -534,10 +476,12 @@ export default function LiveStaffProfile() {
                                   {l.status === 'pending' &&
                                     (can('leave.approve') ||
                                       can('leave.reject') ||
-                                      can('attendance.manage')) && (
+                                      can('attendance.manage')) ? (
                                       <Button variant="secondary" onClick={() => setLeave(l)}>
                                         Review
                                       </Button>
+                                    ) : (
+                                      <span style={{ color: '#94a3b8' }}>—</span>
                                     )}
                                 </td>
                               </tr>
@@ -551,77 +495,79 @@ export default function LiveStaffProfile() {
                         </p>
                       )}
                     </div>
-                  </Panel>
+                  )}
 
-                  {/* Attendance Regularization (ARS) Requests & Logs */}
-                  {staffArs.length > 0 && (
-                    <Panel
-                      title="Attendance Regularization (ARS) Requests & Logs"
-                      subtitle={`Total regularization records: ${staffArs.length}`}
-                    >
-                      <div className="table-wrap">
-                        <table>
-                          <thead>
-                            <tr>
-                              <th>Date</th>
-                              <th>Requested Status</th>
-                              <th>Reason & Note</th>
-                              <th>Status</th>
-                              <th>Review Info</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {staffArs.map((r) => (
-                              <tr key={r.requestKey || r.dayId}>
-                                <td>
-                                  <div style={{ fontWeight: 600, color: 'var(--foreground, #0f172a)' }}>
-                                    {formatCalendarDate(r.date)}
-                                  </div>
-                                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                                    {r.requestedPeriod ? titleCase(r.requestedPeriod) : 'Regular day'}
-                                  </div>
-                                </td>
-                                <td>
+                  {/* Tab 2: ARS Regularization Table */}
+                  {leaveTabFilter === 'ars' && (
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Shift</th>
+                            <th>Reason</th>
+                            <th>Status</th>
+                            <th>Review Info</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {staffArs.map((r) => (
+                            <tr key={r.requestKey || r.dayId}>
+                              <td>
+                                <div style={{ fontWeight: 600, color: 'var(--foreground, #0f172a)' }}>
+                                  {formatCalendarDate(r.date)}
+                                </div>
+                              </td>
+                              <td>
+                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                                   <Badge tone={r.requestedStatus === 'present' ? 'green' : 'amber'}>
                                     {titleCase(r.requestedStatus)}
                                   </Badge>
-                                </td>
-                                <td>
-                                  <div style={{ fontSize: '13px', color: '#0f172a' }}>
-                                    {r.reason || '—'}
+                                  <span style={{ fontSize: '12px', color: '#64748b' }}>
+                                    {r.requestedPeriod ? titleCase(r.requestedPeriod) : 'Regular'}
+                                  </span>
+                                </div>
+                              </td>
+                              <td>
+                                <div style={{ fontSize: '13px', color: '#0f172a' }}>
+                                  {r.reason || '—'}
+                                </div>
+                                {r.reasonCode && (
+                                  <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                                    Code: {r.reasonCode}
                                   </div>
-                                  {r.reasonCode && (
-                                    <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
-                                      Code: {r.reasonCode}
-                                    </div>
-                                  )}
-                                </td>
-                                <td>
-                                  <Badge
-                                    tone={
-                                      r.status === 'approved'
-                                        ? 'green'
-                                        : r.status === 'rejected'
-                                        ? 'red'
-                                        : 'neutral'
-                                    }
-                                  >
-                                    {titleCase(r.status)}
-                                  </Badge>
-                                </td>
-                                <td>
-                                  <div style={{ fontSize: '12px', color: '#475569' }}>
-                                    {r.reviewNote ? r.reviewNote : r.status === 'pending' ? 'Pending admin review' : '—'}
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </Panel>
+                                )}
+                              </td>
+                              <td>
+                                <Badge
+                                  tone={
+                                    r.status === 'approved'
+                                      ? 'green'
+                                      : r.status === 'rejected'
+                                      ? 'red'
+                                      : 'neutral'
+                                  }
+                                >
+                                  {titleCase(r.status)}
+                                </Badge>
+                              </td>
+                              <td>
+                                <div style={{ fontSize: '12px', color: '#475569' }}>
+                                  {r.reviewNote ? r.reviewNote : r.status === 'pending' ? 'Pending admin' : '—'}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {!staffArs.length && (
+                        <p className="panel-note" style={{ padding: '16px 0', textAlign: 'center' }}>
+                          No attendance regularization requests found for this staff member.
+                        </p>
+                      )}
+                    </div>
                   )}
-                </div>
+                </Panel>
               );
             })()}
             {tab === 'Salary' && data && (() => {
