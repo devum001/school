@@ -7,9 +7,6 @@ import {
   CircleAlert,
   Clock,
   Users,
-  CheckCircle2,
-  XCircle,
-  Hourglass,
   UserCheck,
   Save,
   ChevronRight,
@@ -653,7 +650,6 @@ function AttendanceRegister() {
                 label="Total Students"
                 value={summary.total}
                 detail="Enrolled in section"
-                icon={<Users size={18} />}
                 tone="total"
               />
               <StatCard
@@ -664,28 +660,24 @@ function AttendanceRegister() {
                     ? `${Math.round((summary.present / summary.total) * 100)}%`
                     : '0%'
                 }
-                icon={<CheckCircle2 size={18} />}
                 tone="green"
               />
               <StatCard
                 label="Absent"
                 value={summary.absent}
                 detail={summary.absent > 0 ? `${summary.absent} absent` : 'No absentees'}
-                icon={<XCircle size={18} />}
                 tone="red"
               />
               <StatCard
                 label="Late / Half day"
                 value={`${summary.late} / ${summary['half-day']}`}
                 detail={`${summary.late} late · ${summary['half-day']} half-day`}
-                icon={<Clock size={18} />}
                 tone="amber"
               />
               <StatCard
                 label="Not Marked"
                 value={summary.unmarked}
                 detail={summary.unmarked > 0 ? 'Pending recording' : 'All recorded'}
-                icon={<Hourglass size={18} />}
                 tone="blue"
               />
             </div>
