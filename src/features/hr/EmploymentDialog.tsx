@@ -35,6 +35,7 @@ export default function EmploymentDialog({
     bonus: salaryForMonth?.bonus ?? 0,
     deduction: salaryForMonth?.deduction ?? 0,
     reason: '',
+    openingPaidLeaves: employment?.openingPaidLeaves ?? 0,
   }));
   return (
     <HrForm
@@ -44,7 +45,7 @@ export default function EmploymentDialog({
       submit={async () => {
         await adapter.save(
           `/staff/${staff.id}/employment`,
-          { ...draft, userId: draft.userId || undefined },
+          { ...draft, userId: draft.userId || undefined, openingPaidLeaves: Number(draft.openingPaidLeaves || 0) },
           'PUT',
         );
         try {
@@ -103,7 +104,16 @@ export default function EmploymentDialog({
             onChange={(v) => setDraft({ ...draft, [key]: v })}
           />
         ))}
-        <TextField
+                <TextField
+          label="Opening Paid Leaves (बची हुई पिछली छुट्टियां)"
+          type="number"
+          value={String(draft.openingPaidLeaves ?? 0)}
+          onChange={(v) => {
+            const num = parseFloat(v) || 0;
+            setDraft({ ...draft, openingPaidLeaves: Math.max(0, num) });
+          }}
+        />
+<TextField
           label="Reason for salary setup/change"
           value={draft.reason}
           onChange={(reason) => setDraft({ ...draft, reason })}

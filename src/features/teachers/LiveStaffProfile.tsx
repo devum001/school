@@ -283,196 +283,99 @@ export default function LiveStaffProfile() {
               />
             )}
             {tab === 'Leave' && data && (() => {
+              const emp = data.employment?.find((e) => e.staffId === person.id);
+              const openingPaidLeaves = emp?.openingPaidLeaves ?? 0;
               const usage = data.leaveUsage?.find((l) => l.staffId === person.id);
               const monthlyAllowance =
                 usage?.monthlyAllowance ??
                 data.settings.monthlyPaidLeaveDays ??
                 (data.settings.paidLeaveDays ? Math.max(1, Math.round(data.settings.paidLeaveDays / 12)) : 1);
-              const accruedDays = usage?.accruedDays ?? (monthlyAllowance * 12);
+              const accruedDays =
+                (usage?.accruedDays ?? (monthlyAllowance * 12)) +
+                (usage?.openingPaidLeaves !== undefined ? 0 : openingPaidLeaves);
               const usedPaidDays = usage?.approvedLeaveDays ?? usage?.used ?? 0;
-              const absenceDays = usage?.absenceDays ?? 0;
-              const balanceDays = usage?.balanceDays ?? Math.max(0, accruedDays - (usage?.used ?? 0));
-              const activeMonths = usage?.activeMonths ?? 0;
+              const balanceDays =
+                usage?.balanceDays !== undefined
+                  ? usage.balanceDays + (usage?.openingPaidLeaves !== undefined ? 0 : openingPaidLeaves)
+                  : Math.max(0, accruedDays - (usage?.used ?? 0));
 
               const staffLeaves = data.leaves.filter((l) => l.staffId === person.id);
+              const staffArs = (data.attendanceRequests ?? []).filter((r) => r.staffId === person.id);
 
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  {/* Leave Balance Overview Cards */}
-                  <Panel
-                    title="Leave Balance & Accrual"
-                    subtitle="Monthly quota carries forward and accumulates automatically each month."
-                    action={
-                      (can('leave.approve') || can('attendance.manage') || can('attendance.self')) ? (
-                        <Button
-                          variant="secondary"
-                          onClick={() => setIsRequestingLeave(true)}
-                        >
-                          + Request Leave
-                        </Button>
-                      ) : undefined
-                    }
-                  >
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                        gap: '16px',
-                      }}
-                    >
-                      {/* 1. Monthly Allowance */}
-                      <div
-                        style={{
-                          background: '#f8fafc',
-                          border: '1px solid #e2e8f0',
-                          borderRadius: '10px',
-                          padding: '16px',
-                        }}
-                      >
-                        <div
-                          style={{
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            color: '#475569',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.5px',
-                          }}
-                        >
-                          Monthly Quota
-                        </div>
-                        <div
-                          style={{
-                            fontSize: '22px',
-                            fontWeight: 700,
-                            color: '#0f172a',
-                            marginTop: '6px',
-                          }}
-                        >
-                          {monthlyAllowance} {monthlyAllowance === 1 ? 'day' : 'days'}{' '}
-                          <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748b' }}>
-                            / month
-                          </span>
-                        </div>
-                        <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
-                          Accumulative every month
-                        </div>
-                      </div>
-
-                      {/* 2. Total Accrued */}
-                      <div
-                        style={{
-                          background: '#f8fafc',
-                          border: '1px solid #e2e8f0',
-                          borderRadius: '10px',
-                          padding: '16px',
-                        }}
-                      >
-                        <div
-                          style={{
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            color: '#475569',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.5px',
-                          }}
-                        >
-                          Total Accrued (Earned)
-                        </div>
-                        <div
-                          style={{
-                            fontSize: '22px',
-                            fontWeight: 700,
-                            color: '#0f172a',
-                            marginTop: '6px',
-                          }}
-                        >
-                          {accruedDays} {accruedDays === 1 ? 'day' : 'days'}
-                        </div>
-                        <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
-                          {activeMonths > 0
-                            ? `${activeMonths} active months in year`
-                            : 'Accrued to date'}
-                        </div>
-                      </div>
-
-                      {/* 3. Paid Leaves Consumed */}
-                      <div
-                        style={{
-                          background: '#f8fafc',
-                          border: '1px solid #e2e8f0',
-                          borderRadius: '10px',
-                          padding: '16px',
-                        }}
-                      >
-                        <div
-                          style={{
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            color: '#475569',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.5px',
-                          }}
-                        >
-                          Paid Leaves Used
-                        </div>
-                        <div
-                          style={{
-                            fontSize: '22px',
-                            fontWeight: 700,
-                            color: '#0f172a',
-                            marginTop: '6px',
-                          }}
-                        >
-                          {usedPaidDays} {usedPaidDays === 1 ? 'day' : 'days'}
-                        </div>
-                        <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
-                          {absenceDays > 0
-                            ? `+${absenceDays} absence days included`
-                            : 'Free quota consumed'}
-                        </div>
-                      </div>
-
-                      {/* 4. Available Balance (Highlighted Green) */}
-                      <div
-                        style={{
-                          background: '#f0fdf4',
-                          border: '1px solid #bbf7d0',
-                          borderRadius: '10px',
-                          padding: '16px',
-                        }}
-                      >
-                        <div
-                          style={{
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            color: '#166534',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.5px',
-                          }}
-                        >
-                          Available Leave Balance
-                        </div>
-                        <div
-                          style={{
-                            fontSize: '22px',
-                            fontWeight: 700,
-                            color: '#15803d',
-                            marginTop: '6px',
-                          }}
-                        >
-                          {balanceDays} {balanceDays === 1 ? 'day' : 'days'}
-                        </div>
-                        <div style={{ fontSize: '12px', color: '#166534', marginTop: '4px' }}>
-                          Remaining free paid leaves
-                        </div>
-                      </div>
-                    </div>
-                  </Panel>
-
-                  {/* Leave History Table */}
+                  {/* Leave Requests & History with Leave Balance in Header */}
                   <Panel
                     title="Leave Requests & Dates Breakdown"
-                    subtitle={`Total records: ${staffLeaves.length} · Free paid leaves: ${staffLeaves.filter((l) => l.status === 'approved' && l.paid).length} · Unpaid / LWP: ${staffLeaves.filter((l) => l.status === 'approved' && !l.paid).length}`}
+                    subtitle={`Total records: ${staffLeaves.length} · Used: ${usedPaidDays} day(s) · Free paid leaves: ${staffLeaves.filter((l) => l.status === 'approved' && l.paid).length} · Unpaid / LWP: ${staffLeaves.filter((l) => l.status === 'approved' && !l.paid).length}${openingPaidLeaves > 0 ? ` · Opening leave: ${openingPaidLeaves} day(s)` : ''}`}
+                    action={
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '12px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        {/* Light Green Leave Balance Badge */}
+                        <div
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            background: '#f0fdf4',
+                            border: '1px solid #86efac',
+                            borderRadius: '8px',
+                            padding: '6px 14px',
+                            boxShadow: '0 1px 2px rgba(22, 101, 52, 0.05)',
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              color: '#166534',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.5px',
+                            }}
+                          >
+                            Leave Balance:
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '16px',
+                              fontWeight: 700,
+                              color: '#15803d',
+                            }}
+                          >
+                            {balanceDays} {balanceDays === 1 ? 'day' : 'days'}
+                          </span>
+                        </div>
+
+                        {/* Dark Green Request Leave Button */}
+                        {(can('leave.approve') || can('attendance.manage') || can('attendance.self')) && (
+                          <button
+                            type="button"
+                            className="button"
+                            style={{
+                              background: '#15803d',
+                              borderColor: '#15803d',
+                              color: '#ffffff',
+                              fontWeight: 600,
+                              borderRadius: '8px',
+                              padding: '8px 16px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              cursor: 'pointer',
+                            }}
+                            onClick={() => setIsRequestingLeave(true)}
+                          >
+                            + Request Leave
+                          </button>
+                        )}
+                      </div>
+                    }
                   >
                     <div className="table-wrap">
                       <table>
@@ -649,6 +552,75 @@ export default function LiveStaffProfile() {
                       )}
                     </div>
                   </Panel>
+
+                  {/* Attendance Regularization (ARS) Requests & Logs */}
+                  {staffArs.length > 0 && (
+                    <Panel
+                      title="Attendance Regularization (ARS) Requests & Logs"
+                      subtitle={`Total regularization records: ${staffArs.length}`}
+                    >
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Date</th>
+                              <th>Requested Status</th>
+                              <th>Reason & Note</th>
+                              <th>Status</th>
+                              <th>Review Info</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {staffArs.map((r) => (
+                              <tr key={r.requestKey || r.dayId}>
+                                <td>
+                                  <div style={{ fontWeight: 600, color: 'var(--foreground, #0f172a)' }}>
+                                    {formatCalendarDate(r.date)}
+                                  </div>
+                                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                                    {r.requestedPeriod ? titleCase(r.requestedPeriod) : 'Regular day'}
+                                  </div>
+                                </td>
+                                <td>
+                                  <Badge tone={r.requestedStatus === 'present' ? 'green' : 'amber'}>
+                                    {titleCase(r.requestedStatus)}
+                                  </Badge>
+                                </td>
+                                <td>
+                                  <div style={{ fontSize: '13px', color: '#0f172a' }}>
+                                    {r.reason || '—'}
+                                  </div>
+                                  {r.reasonCode && (
+                                    <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                                      Code: {r.reasonCode}
+                                    </div>
+                                  )}
+                                </td>
+                                <td>
+                                  <Badge
+                                    tone={
+                                      r.status === 'approved'
+                                        ? 'green'
+                                        : r.status === 'rejected'
+                                        ? 'red'
+                                        : 'neutral'
+                                    }
+                                  >
+                                    {titleCase(r.status)}
+                                  </Badge>
+                                </td>
+                                <td>
+                                  <div style={{ fontSize: '12px', color: '#475569' }}>
+                                    {r.reviewNote ? r.reviewNote : r.status === 'pending' ? 'Pending admin review' : '—'}
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </Panel>
+                  )}
                 </div>
               );
             })()}
@@ -760,6 +732,20 @@ export default function LiveStaffProfile() {
                           {sal?.effectiveMonth ? `Effective: ${sal.effectiveMonth}` : 'Current session'}
                         </div>
                       </div>
+                      {Boolean(emp?.openingPaidLeaves) && (
+                        <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '16px' }}>
+                          <div style={{ fontSize: '12px', fontWeight: 600, color: '#166534', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                            Opening Paid Leaves
+                          </div>
+                          <div style={{ fontSize: '20px', fontWeight: 700, color: '#15803d', marginTop: '6px' }}>
+                            {emp?.openingPaidLeaves} {(emp?.openingPaidLeaves ?? 0) === 1 ? 'day' : 'days'}
+                          </div>
+                          <div style={{ fontSize: '12px', color: '#166534', marginTop: '4px' }}>
+                            Brought forward from previous
+                          </div>
+                        </div>
+                      )}
+
                     </div>
 
                     {totalGross === 0 && (
@@ -848,7 +834,7 @@ export default function LiveStaffProfile() {
                                 (pmt.staffId === p.staffId && pmt.date.startsWith(p.month)),
                             );
                             const status = payrollStatus(p, data);
-                            let dateDisplay = '';
+                            let dateDisplay: string;
                             if (matchingPayments.length > 0) {
                               const sorted = [...matchingPayments].sort((a, b) => a.date.localeCompare(b.date));
                               const dates = Array.from(new Set(sorted.map((pmt) => formatDisplayDate(pmt.date))));

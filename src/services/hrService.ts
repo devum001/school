@@ -45,6 +45,7 @@ const employment = z.object({
       z.object({ effectiveMonth: z.string(), attendanceMode: z.enum(['none', 'manual', 'punch']) }),
     )
     .optional(),
+  openingPaidLeaves: z.number().optional(),
 });
 const staff = z.object({
   ...base,
@@ -161,6 +162,7 @@ const workspace = z.object({
         accruedDays: z.number().optional(),
         balanceDays: z.number().optional(),
         activeMonths: z.number().optional(),
+        openingPaidLeaves: z.number().optional(),
       }),
     )
     .optional(),
