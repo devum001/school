@@ -86,7 +86,7 @@ function VerifiedSchool({ schoolId }: { schoolId: string }) {
   const isTeacherScoped = !access.owner && Boolean(status.selfTeaching || status.selfLinked);
 
   const isRouteAllowed = (path: string): boolean => {
-    if (path === '/staff/punch' || path === '/staff/self') {
+    if (path === '/staff/punch' || path === '/staff/self' || path === '/staff/leaves') {
       return isTeacherScoped;
     }
     if (path === '/calendar') {
@@ -96,9 +96,9 @@ function VerifiedSchool({ schoolId }: { schoolId: string }) {
   };
 
   const isNavVisible = (path: string): boolean => {
-    // Punch in & out and Salary & Leaves are personal teacher/staff features,
+    // Punch in & out, Salary, and Leaves & ARS are personal teacher/staff features,
     // they should never appear in the School Workspace (admin/owner view) sidebar.
-    if (path === '/staff/punch' || path === '/staff/self') {
+    if (path === '/staff/punch' || path === '/staff/self' || path === '/staff/leaves') {
       return isTeacherScoped;
     }
     if (path === '/calendar') {
@@ -210,7 +210,8 @@ function SchoolPicker({ name, logo, schoolId }: { name: string; logo?: string; s
               const pathname =
                 /^\/(students|teachers)\//.test(location.pathname) ||
                 location.pathname === '/staff/punch' ||
-                location.pathname === '/staff/self'
+                location.pathname === '/staff/self' ||
+                location.pathname === '/staff/leaves'
                   ? '/'
                   : location.pathname;
               flushSync(() => sessionStore.selectSchool(next));

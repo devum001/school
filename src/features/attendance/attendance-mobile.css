@@ -114,38 +114,60 @@
 }
 
 .card-roll-badge {
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
-  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  border-radius: 12px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 15px;
-  font-weight: 800;
-  color: #1e293b;
-  background: #f1f5f9;
+  background: #f8fafc;
   border: 1px solid #e2e8f0;
   flex-shrink: 0;
+  padding: 2px 0;
+  box-sizing: border-box;
   transition: background 0.15s ease, color 0.15s ease;
+}
+
+.card-roll-label {
+  font-size: 8px;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1;
+  text-transform: none;
+  letter-spacing: -0.2px;
+}
+
+.card-roll-num {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.1;
+  margin-top: 1px;
 }
 
 .card-student-meta {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   min-width: 0;
+  flex: 1;
   overflow: hidden;
 }
 
 .card-student-name {
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 700;
   color: #0f172a;
   text-decoration: none;
-  white-space: nowrap;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
   line-height: 1.25;
+  word-break: break-word;
 }
 
 .card-student-name:hover {
@@ -154,7 +176,7 @@
 }
 
 .card-student-roll {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   color: #64748b;
   margin-top: 2px;
@@ -304,6 +326,42 @@
   background: #f8fafc;
   color: #475569;
   min-width: 50px;
+}
+
+/* Active status styling for attendance buttons */
+.card-option-btn.btn-present.is-active {
+  background: #16a34a !important;
+  color: #ffffff !important;
+  border-color: #15803d !important;
+}
+
+.card-option-btn.btn-absent.is-active {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #b91c1c !important;
+}
+
+.card-option-btn.btn-late.is-active {
+  background: #d97706 !important;
+  color: #ffffff !important;
+  border-color: #b45309 !important;
+}
+
+.card-option-btn.btn-half-day.is-active {
+  background: #7c3aed !important;
+  color: #ffffff !important;
+  border-color: #6d28d9 !important;
+}
+
+.card-option-btn.btn-unmarked.is-active {
+  background: #64748b !important;
+  color: #ffffff !important;
+  border-color: #475569 !important;
+}
+
+.card-option-btn.is-active .option-letter,
+.card-option-btn.is-active .option-text {
+  color: #ffffff !important;
 }
 
 .attendance-empty-state {
@@ -669,71 +727,121 @@
   }
 
   .attendance-cards-list {
-    gap: 8px !important;
+    gap: 7px !important;
     margin: 0 0 14px 0 !important;
     overflow-anchor: none !important;
   }
 
   .student-attendance-card {
-    padding: 8px 10px !important;
-    border-radius: 14px !important;
-    min-height: 60px !important;
+    padding: 6px 8px !important;
+    border-radius: 12px !important;
+    min-height: 52px !important;
     gap: 8px !important;
     overflow-anchor: none !important;
+    align-items: center !important;
+  }
+
+  .card-left-section {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    min-width: 0 !important;
+    flex: 1 !important;
   }
 
   .card-roll-badge {
-    width: 34px !important;
-    height: 34px !important;
-    min-width: 34px !important;
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
+    border-radius: 10px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    padding: 2px 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  .card-roll-label {
+    font-size: 7.5px !important;
+    font-weight: 600 !important;
+    color: #64748b !important;
+    line-height: 1 !important;
+    text-transform: none !important;
+    letter-spacing: -0.2px !important;
+  }
+
+  .card-roll-num {
     font-size: 14px !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+    line-height: 1.1 !important;
+    margin-top: 1px !important;
+  }
+
+  .card-student-meta {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    min-width: 0 !important;
+    flex: 1 !important;
+    overflow: hidden !important;
   }
 
   .card-student-name {
-    font-size: 13.5px !important;
-    font-weight: 700 !important;
-  }
-
-  .card-student-roll {
-    font-size: 11px !important;
-  }
-
-  .card-status-pill {
-    padding: 7px 12px !important;
     font-size: 13px !important;
-    gap: 5px !important;
-  }
-
-  .card-status-pill .pill-icon {
-    width: 15px !important;
-    height: 15px !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    white-space: normal !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    line-height: 1.25 !important;
+    word-break: break-word !important;
   }
 
   .card-options-grid {
-    gap: 4px !important;
+    gap: 3px !important;
+    display: flex !important;
+    align-items: center !important;
+    flex-shrink: 0 !important;
   }
 
   .card-option-btn {
-    padding: 3px 4px !important;
-    min-width: 35px !important;
-    height: 40px !important;
-    border-radius: 8px !important;
+    padding: 2px 2px !important;
+    min-width: 29px !important;
+    height: 38px !important;
+    border-radius: 7px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
   }
 
   .card-option-btn .option-letter {
-    font-size: 13.5px !important;
+    font-size: 12.5px !important;
+    font-weight: 800 !important;
+    line-height: 1 !important;
   }
 
   .card-option-btn .option-text {
-    font-size: 8.5px !important;
+    font-size: 7.5px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    margin-top: 1px !important;
+    white-space: nowrap !important;
   }
 
   .card-option-btn.btn-half-day {
-    min-width: 41px !important;
+    min-width: 33px !important;
   }
 
   .card-option-btn.btn-unmarked {
-    min-width: 43px !important;
+    min-width: 33px !important;
   }
 
   /* 6. Save Attendance Full-Width Button */

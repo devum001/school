@@ -48,6 +48,7 @@ export const liveRouter = createBrowserRouter([
       },
       { path: 'staff/punch', element: <TeacherPunchPage /> },
       { path: 'staff/self', element: <LiveHrWorkspace section="self" /> },
+      { path: 'staff/leaves', element: <LiveHrWorkspace section="leaves" /> },
       {
         path: 'calendar',
         element: (

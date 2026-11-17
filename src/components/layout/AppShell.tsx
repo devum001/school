@@ -24,7 +24,9 @@ const hindiLabels: Record<string, string> = {
   'Staff & HR': 'स्टाफ एवं एचआर',
   Attendance: 'उपस्थिति',
   'Punch in & out': 'पंच इन / आउट',
+  Salary: 'वेतन',
   'Salary & Leaves': 'वेतन और अवकाश',
+  'Leaves & ARS': 'अवकाश एवं एआरएस',
   'Calendar & Holidays': 'कैलेंडर और अवकाश',
   'School Calendar & Holidays': 'स्कूल कैलेंडर और अवकाश',
   'School Calendar': 'स्कूल कैलेंडर',
@@ -42,7 +44,8 @@ const navigation: Array<{ to: string; label: string; icon: IconName }> = [
   { to: '/staff', label: 'Staff & HR', icon: 'staff' },
   { to: '/attendance', label: 'Attendance', icon: 'attendance' },
   { to: '/staff/punch', label: 'Punch in & out', icon: 'user-check' },
-  { to: '/staff/self', label: 'Salary & Leaves', icon: 'wallet' },
+  { to: '/staff/self', label: 'Salary', icon: 'wallet' },
+  { to: '/staff/leaves', label: 'Leaves & ARS', icon: 'document' },
   { to: '/calendar', label: 'Calendar & Holidays', icon: 'calendar' },
   { to: '/fees', label: 'Finance', icon: 'fees' },
   { to: '/academics', label: 'Test and Result', icon: 'document' },
@@ -58,7 +61,8 @@ function loadingMessageForRoute(pathname: string, search: string): string {
   if (pathname.startsWith('/teachers/')) return 'Loading teacher profile…';
   if (pathname.startsWith('/teachers')) return 'Loading teachers…';
   if (pathname === '/staff/punch') return 'Loading punch in & out…';
-  if (pathname === '/staff/self') return 'Loading salary & leaves…';
+  if (pathname === '/staff/self') return 'Loading salary…';
+  if (pathname === '/staff/leaves') return 'Loading leaves & ARS…';
   if (pathname.startsWith('/calendar')) return 'Loading calendar & holidays…';
   if (pathname.startsWith('/staff')) return 'Loading staff & HR…';
   if (pathname.startsWith('/attendance')) return 'Loading attendance…';
@@ -98,7 +102,7 @@ export interface AppShellProps {
 export default function AppShell({
   overviewUrl = '/',
   school,
-  visibleRoute = (path) => path !== '/staff/punch' && path !== '/staff/self',
+  visibleRoute = (path) => path !== '/staff/punch' && path !== '/staff/self' && path !== '/staff/leaves',
   user,
   preferences,
   attentionCount,
@@ -168,7 +172,8 @@ export default function AppShell({
     { to: '/overview', label: 'Overview' },
     { to: '/attendance/staff', label: 'Attendance' },
     { to: '/staff/punch', label: 'Punch in & out' },
-    { to: '/staff/self', label: 'Salary & Leaves' },
+    { to: '/staff/self', label: 'Salary' },
+    { to: '/staff/leaves', label: 'Leaves & ARS' },
     ...navigation,
     { to: '/contacts', label: 'Quick Connect' },
     { to: '/notifications', label: 'Notifications' },

@@ -117,10 +117,10 @@ function AttendanceRegister() {
     setClosedCardIds(new Set());
   }
 
-  const isCardExpanded = (enrollmentId: string, status: AttendanceStatus) => {
+  const isCardExpanded = (enrollmentId: string) => {
     if (openCardIds.has(enrollmentId)) return true;
     if (closedCardIds.has(enrollmentId)) return false;
-    return status === 'unmarked';
+    return true;
   };
 
   const checkManagePermission = () => {
@@ -158,12 +158,6 @@ function AttendanceRegister() {
 
     // 2. Update state
     setDraft((prev) => ({ ...prev, [enrollmentId]: status }));
-    setOpenCardIds((prev) => {
-      const next = new Set(prev);
-      next.delete(enrollmentId);
-      return next;
-    });
-    setClosedCardIds((prev) => new Set(prev).add(enrollmentId));
 
     // 3. Multi-frame position lock to pin card and prevent any scroll-to-top jump on mobile
     const lockScroll = () => {
@@ -357,8 +351,7 @@ function AttendanceRegister() {
     } else if (e.key === 'Enter' || e.key === ' ') {
       if ((e.target as HTMLElement).tagName !== 'BUTTON') {
         e.preventDefault();
-        const status = draft[enrollmentId] ?? statusFor(state, enrollmentId, date);
-        toggleCardExpanded(enrollmentId, isCardExpanded(enrollmentId, status));
+        toggleCardExpanded(enrollmentId, isCardExpanded(enrollmentId));
       }
     }
   };
@@ -880,7 +873,7 @@ function AttendanceRegister() {
                   rows.map((r, rowIndex) => {
                     const status =
                       draft[r.enrollment.id] ?? statusFor(state, r.enrollment.id, date);
-                    const isExpanded = isCardExpanded(r.enrollment.id, status);
+                    const isExpanded = isCardExpanded(r.enrollment.id);
                     return (
                       <div
                         key={r.enrollment.id}
@@ -897,7 +890,8 @@ function AttendanceRegister() {
                       >
                         <div className="card-left-section">
                           <div className={`card-roll-badge badge-${status}`}>
-                            {r.enrollment.rollNumber}
+                            <span className="card-roll-label">Roll No.</span>
+                            <span className="card-roll-num">{r.enrollment.rollNumber}</span>
                           </div>
                           <div className="card-student-meta">
                             <StudentRecordLink
@@ -907,9 +901,6 @@ function AttendanceRegister() {
                             >
                               {r.student.name}
                             </StudentRecordLink>
-                            <span className="card-student-roll">
-                              Roll No. {r.enrollment.rollNumber}
-                            </span>
                           </div>
                         </div>
 
@@ -922,7 +913,7 @@ function AttendanceRegister() {
                             <button
                               type="button"
                               disabled={!canManage || saving || isDateLocked}
-                              className="card-option-btn btn-present"
+                              className={`card-option-btn btn-present ${status === 'present' ? 'is-active' : ''}`}
                               onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
@@ -937,7 +928,7 @@ function AttendanceRegister() {
                             <button
                               type="button"
                               disabled={!canManage || saving || isDateLocked}
-                              className="card-option-btn btn-absent"
+                              className={`card-option-btn btn-absent ${status === 'absent' ? 'is-active' : ''}`}
                               onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
@@ -952,7 +943,7 @@ function AttendanceRegister() {
                             <button
                               type="button"
                               disabled={!canManage || saving || isDateLocked}
-                              className="card-option-btn btn-late"
+                              className={`card-option-btn btn-late ${status === 'late' ? 'is-active' : ''}`}
                               onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
@@ -967,7 +958,7 @@ function AttendanceRegister() {
                             <button
                               type="button"
                               disabled={!canManage || saving || isDateLocked}
-                              className="card-option-btn btn-half-day"
+                              className={`card-option-btn btn-half-day ${status === 'half-day' ? 'is-active' : ''}`}
                               onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
@@ -982,7 +973,7 @@ function AttendanceRegister() {
                             <button
                               type="button"
                               disabled={!canManage || saving || isDateLocked}
-                              className="card-option-btn btn-unmarked"
+                              className={`card-option-btn btn-unmarked ${status === 'unmarked' ? 'is-active' : ''}`}
                               onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();

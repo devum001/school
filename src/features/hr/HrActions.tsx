@@ -213,6 +213,7 @@ export function LeaveDialog({
   adapter,
   data,
   leave,
+  defaultDate,
   close,
   saved,
 }: {
@@ -220,12 +221,14 @@ export function LeaveDialog({
   data: HrWorkspace;
   decisions?: string[];
   leave?: HrWorkspace['leaves'][number];
+  defaultDate?: string;
   close: () => void;
   saved: (start?: string) => void;
 }) {
+  const initialDate = defaultDate || data.today;
   const [draft, setDraft] = useState({
-    start: data.today,
-    end: data.today,
+    start: initialDate,
+    end: initialDate,
     kind: 'casual',
     units: 1,
     reason: '',

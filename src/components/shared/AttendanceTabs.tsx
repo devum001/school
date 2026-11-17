@@ -69,12 +69,6 @@ export default function AttendanceTabs({
             icon: 'attendance' as const,
             to: onChange ? undefined : `/attendance?register=self&view=attendance`,
           },
-          {
-            id: 'ars' as const,
-            label: 'ARS',
-            icon: 'document' as const,
-            to: onChange ? undefined : `/attendance?register=ars&view=requests`,
-          },
         ]
       : []),
   ];

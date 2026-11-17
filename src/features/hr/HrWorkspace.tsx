@@ -163,7 +163,7 @@ export function HrWorkspace({
             : 'self'),
     );
   const can = (p: string) => permissions.includes(p),
-    self = tab === 'self';
+    self = tab === 'self' || tab === 'leaves';
   const allowed = settings
     ? can('payroll.view') && can('payroll.manage')
     : self
@@ -384,7 +384,7 @@ type Action =
       item?: HrPayroll;
     }
   | { kind: 'bulkPay' }
-  | { kind: 'leave' | 'cancelLeave'; leave?: Workspace['leaves'][number] }
+  | { kind: 'leave' | 'cancelLeave'; leave?: Workspace['leaves'][number]; defaultDate?: string }
   | { kind: 'slip' | 'approve'; item: HrPayroll; staff?: HrStaff }
   | { kind: 'advanceHistory' | 'advanceOverview'; staff: HrStaff };
 
@@ -432,6 +432,7 @@ function HrContent({
   }, [openMenuStaffId]);
   const [params, setParams] = useSearchParams();
   const [leaveStatusTab, setLeaveStatusTab] = useState<'pending' | 'approved'>('pending');
+  const [leavesSubTab, setLeavesSubTab] = useState<'leaves' | 'ars'>('leaves');
   const [salaryStatusFilter, setSalaryStatusFilter] = useState<'all' | 'paid' | 'pending' | 'overdue' | 'setup_pending'>('all');
   const [attendanceStatusFilter, setAttendanceStatusFilter] = useState('all');
   const initialStaff = data.staff.find((p) => p.id === params.get('setupSalary'));
@@ -659,13 +660,12 @@ function HrContent({
       {tab === 'self' && !hideNavigation && (
         <SectionNavigation
           variant="secondary"
-          label="Salary & Leaves"
+          label="Salary"
           items={[
             { id: 'salary', label: 'Salary' },
-            { id: 'leave', label: 'Leave' },
             { id: 'profile', label: 'My profile' },
           ]}
-          value={selfView === 'attendance' || selfView === 'requests' ? 'salary' : selfView}
+          value={selfView === 'profile' ? 'profile' : 'salary'}
           onChange={(view) =>
             setParams((previous) => {
               const next = new URLSearchParams(previous);
@@ -760,7 +760,9 @@ function HrContent({
       <Panel
         className="hr-content"
         subtitle={
-          tab === 'self'
+          tab === 'leaves'
+            ? 'Apply for leaves, track approval status, and view ARS regularization requests.'
+            : tab === 'self'
             ? selfView === 'requests'
               ? 'Request corrections by selecting an absent, half-day or invalid date in your attendance calendar.'
               : selfView === 'leave'
@@ -776,7 +778,9 @@ function HrContent({
                 : 'Review requests and decide whether approved leave is paid or unpaid.'
         }
         title={
-          tab === 'self'
+          tab === 'leaves'
+            ? 'Leaves & ARS'
+            : tab === 'self'
             ? selfView === 'requests'
               ? 'Attendance requests (ARS)'
               : selfView === 'leave'
@@ -793,7 +797,61 @@ function HrContent({
                 : 'Salary Expenses'
         }
         action={
-          tab === 'self' ? (
+          tab === 'leaves' ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div
+                className="hr-leave-balance-compact-badge"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '6px 14px',
+                  borderRadius: '8px',
+                  background: '#f0fdf4',
+                  border: '1px solid #bbf7d0',
+                  color: '#166534',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                }}
+                title={`Annual Paid Leave Allowance: ${data.settings.paidLeaveDays} days (${month.slice(0, 4)})`}
+              >
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: '#15803d',
+                    color: '#ffffff',
+                    borderRadius: '9999px',
+                    padding: '2px 8px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                  }}
+                >
+                  {Math.max(
+                    0,
+                    data.settings.paidLeaveDays -
+                      (data.leaveUsage?.find((l) => staff.some((p) => p.id === l.staffId))
+                        ?.used ?? 0),
+                  )}
+                </span>
+                <span>Leave Balance</span>
+              </div>
+              <Button
+                style={{
+                  background: '#15803d',
+                  color: '#ffffff',
+                  borderColor: '#15803d',
+                  fontWeight: 600,
+                  borderRadius: '6px',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.08)',
+                }}
+                onClick={() => setAction({ kind: 'leave' })}
+              >
+                + Request leave
+              </Button>
+            </div>
+          ) : tab === 'self' ? (
             selfView === 'attendance' ? (
               <div className="hr-self-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <div id="hr-self-ars-portal-slot" style={{ display: 'flex', alignItems: 'center' }} />
@@ -1040,6 +1098,7 @@ function HrContent({
             data={data}
             month={month}
             onMonthChange={changeMonth}
+            onRequestLeave={(selectedDate) => setAction({ kind: 'leave', defaultDate: selectedDate })}
             ars={
               liveSchoolId && data.staff.some((p) => p.teaching)
                 ? { adapter, saved: reload }
@@ -1426,7 +1485,43 @@ function HrContent({
             today={data.today}
           />
         )}
-        {(tab === 'leave' || (tab === 'self' && selfView === 'leave')) &&
+        {tab === 'leaves' && (
+          <div
+            className="hr-leaves-unified-tabs"
+            style={{
+              padding: '0 22px',
+              borderBottom: '1px solid var(--border-subtle, #e5e7eb)',
+              background: '#f8fafc',
+            }}
+          >
+            <SectionNavigation
+              variant="secondary"
+              label="Leaves & ARS"
+              items={[
+                {
+                  id: 'leaves',
+                  label: `Leaves (${data.leaves.filter((l) => staff.some((p) => p.id === l.staffId)).length})`,
+                },
+                {
+                  id: 'ars',
+                  label: `ARS Regularization (${(data.attendanceRequests ?? []).length})`,
+                },
+              ]}
+              value={leavesSubTab}
+              onChange={(val) => setLeavesSubTab(val as 'leaves' | 'ars')}
+            />
+          </div>
+        )}
+        {tab === 'leaves' && leavesSubTab === 'ars' && liveSchoolId && (
+          <AttendanceRequests
+            requests={data.attendanceRequests ?? []}
+            self
+            adapter={adapter}
+            saved={reload}
+            today={data.today}
+          />
+        )}
+        {(tab === 'leave' || (tab === 'leaves' && leavesSubTab === 'leaves') || (tab === 'self' && selfView === 'leave')) &&
           (() => {
             const userLeaves = [...data.leaves]
               .sort(
@@ -1692,6 +1787,7 @@ function HrContent({
         <LeaveDialog
           {...shared}
           leave={action.leave}
+          defaultDate={action.defaultDate}
           decisions={[
             ...(can('attendance.manage') || can('leave.approve') ? ['approved'] : []),
             ...(can('attendance.manage') || can('leave.reject') ? ['rejected'] : []),

@@ -64,7 +64,7 @@ export default function AttendanceCalendar({
   month: string;
   label?: string;
   onMonthChange?: (month: string) => void;
-  onRequestLeave?: () => void;
+  onRequestLeave?: (selectedDate?: string) => void;
   ars?: { adapter: HrAdapter; saved: () => void };
   hideMonthNavigation?: boolean;
 }) {
@@ -195,6 +195,16 @@ export default function AttendanceCalendar({
                 >
                   <ChevronRight size={16} />
                 </button>
+                {onRequestLeave && (
+                  <button
+                    type="button"
+                    className="hr-request-leave-btn hr-request-leave-mobile"
+                    onClick={() => onRequestLeave(date)}
+                    title={`Request leave for ${date}`}
+                  >
+                    Request leave
+                  </button>
+                )}
                 {ars && renderSubmitArsButton(false)}
               </div>
             ) : (
@@ -206,7 +216,7 @@ export default function AttendanceCalendar({
           </div>
           <div className="hr-calendar-actions">
             {onRequestLeave && (
-              <Button className="hr-request-leave-btn" onClick={onRequestLeave}>
+              <Button className="hr-request-leave-btn hr-request-leave-desktop" onClick={() => onRequestLeave?.(date)}>
                 Request leave
               </Button>
             )}
