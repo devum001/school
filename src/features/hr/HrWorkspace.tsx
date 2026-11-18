@@ -764,8 +764,18 @@ function HrContent({
           />
         </div>
       )}
-      <Panel
-        className="hr-content"
+      {tab === 'self' && selfView === 'salary' ? (
+        <TeacherSalaryView
+          data={data}
+          month={month}
+          onMonthChange={changeMonth}
+          onViewPayslip={(slipItem) => setAction({ kind: 'slip', item: slipItem })}
+          can={can}
+          onSalarySetup={can('payroll.manage') ? () => setAction({ kind: 'employment', staff: data.staff[0] }) : undefined}
+        />
+      ) : (
+        <Panel
+          className="hr-content"
         subtitle={
           tab === 'leaves'
             ? 'Apply for leaves, track approval status, and view ARS regularization requests.'
@@ -1134,14 +1144,7 @@ function HrContent({
             ))}
           </section>
         )}
-        {tab === 'self' && selfView === 'salary' && (
-          <TeacherSalaryView
-            data={data}
-            month={month}
-            onMonthChange={changeMonth}
-            onViewPayslip={(slipItem) => setAction({ kind: 'slip', item: slipItem })}
-          />
-        )}
+
         {tab === 'salary' ? (
           <div className="table-wrap" ref={salaryExpensesTableWrapRef}>
             <FloatingStickyTableHeader
@@ -1658,7 +1661,8 @@ function HrContent({
             No staff found. Add staff individually or use the existing Excel import in Staff & HR.
           </p>
         )}
-      </Panel>
+        </Panel>
+      )}
       {action?.kind === 'calendar' && (
         <Modal
           open
