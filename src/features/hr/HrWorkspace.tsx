@@ -1469,29 +1469,48 @@ function HrContent({
         )}
         {tab === 'leaves' && (
           <div
-            className="hr-leaves-unified-tabs"
             style={{
-              padding: '0 22px',
+              display: 'flex',
+              gap: '8px',
+              padding: '14px 22px',
               borderBottom: '1px solid var(--border-subtle, #e5e7eb)',
-              background: '#f8fafc',
+              background: '#ffffff',
             }}
           >
-            <SectionNavigation
-              variant="secondary"
-              label="Leaves & ARS"
-              items={[
-                {
-                  id: 'leaves',
-                  label: `Leaves (${data.leaves.filter((l) => staff.some((p) => p.id === l.staffId)).length})`,
-                },
-                {
-                  id: 'ars',
-                  label: `ARS Regularization (${(data.attendanceRequests ?? []).length})`,
-                },
-              ]}
-              value={leavesSubTab}
-              onChange={(val) => setLeavesSubTab(val as 'leaves' | 'ars')}
-            />
+            <button
+              type="button"
+              style={{
+                padding: '6px 16px',
+                borderRadius: '20px',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                border: leavesSubTab === 'leaves' ? '1px solid #0f172a' : '1px solid #e2e8f0',
+                background: leavesSubTab === 'leaves' ? '#0f172a' : '#ffffff',
+                color: leavesSubTab === 'leaves' ? '#ffffff' : '#64748b',
+                transition: 'all 0.15s ease',
+              }}
+              onClick={() => setLeavesSubTab('leaves')}
+            >
+              Leaves ({data.leaves.filter((l) => staff.some((p) => p.id === l.staffId)).length})
+            </button>
+            <button
+              type="button"
+              style={{
+                padding: '6px 16px',
+                borderRadius: '20px',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                border: leavesSubTab === 'ars' ? '1px solid #0f172a' : '1px solid #e2e8f0',
+                background: leavesSubTab === 'ars' ? '#0f172a' : '#ffffff',
+                color: leavesSubTab === 'ars' ? '#ffffff' : '#64748b',
+                transition: 'all 0.15s ease',
+              }}
+              onClick={() => setLeavesSubTab('ars')}
+            >
+              ARS Regularization ({(data.attendanceRequests ?? []).length})
+            </button>
           </div>
         )}
         {tab === 'leaves' && leavesSubTab === 'ars' && liveSchoolId && (
