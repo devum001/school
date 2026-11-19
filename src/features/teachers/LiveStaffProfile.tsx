@@ -93,12 +93,10 @@ export default function LiveStaffProfile() {
     [action, setAction] = useState(''),
     [leave, setLeave] = useState<HrWorkspace['leaves'][number]>(),
     [slip, setSlip] = useState<HrWorkspace['payroll'][number]>(),
-    [isGeneratingDraft, setIsGeneratingDraft] = useState(false),
-    [isRequestingLeave, setIsRequestingLeave] = useState(false);
+    [isGeneratingDraft, setIsGeneratingDraft] = useState(false);
   const close = () => {
       setAction('');
       setLeave(undefined);
-      setIsRequestingLeave(false);
       setSlip(undefined);
     },
     saved = () => {
@@ -327,30 +325,6 @@ export default function LiveStaffProfile() {
                           {balanceDays} {balanceDays === 1 ? 'day' : 'days'}
                         </span>
                       </div>
-
-                      {/* Dark Green Request Leave Button */}
-                      {(can('leave.approve') || can('attendance.manage') || can('attendance.self')) && (
-                        <button
-                          type="button"
-                          className="button"
-                          style={{
-                            background: '#15803d',
-                            borderColor: '#15803d',
-                            color: '#ffffff',
-                            fontWeight: 600,
-                            borderRadius: '8px',
-                            padding: '7px 16px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            cursor: 'pointer',
-                            fontSize: '13px',
-                          }}
-                          onClick={() => setIsRequestingLeave(true)}
-                        >
-                          + Request Leave
-                        </button>
-                      )}
                     </div>
                   }
                 >
@@ -1315,14 +1289,6 @@ export default function LiveStaffProfile() {
                 schoolId={schoolId}
                 person={personSchema.parse(person)}
                 teaching={person.teaching}
-                close={close}
-                saved={saved}
-              />
-            )}
-            {isRequestingLeave && data && (
-              <LeaveDialog
-                adapter={adapter}
-                data={data}
                 close={close}
                 saved={saved}
               />
