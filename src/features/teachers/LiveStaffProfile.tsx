@@ -29,6 +29,7 @@ import AttendanceCalendar from '../hr/AttendanceCalendar';
 import { PunchChips } from '../hr/StaffAttendancePanel';
 import { LeaveDialog, PaymentDialog, Payslip } from '../hr/HrActions';
 import EmploymentDialog from '../hr/EmploymentDialog';
+import LeaveBalanceDialog from '../hr/LeaveBalanceDialog';
 import StaffLoginDialog from '../hr/StaffLoginDialog';
 import PeopleRelations from '../setup/PeopleRelations';
 import { StaffEditor } from './LiveStaff';
@@ -328,7 +329,7 @@ export default function LiveStaffProfile() {
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '6px',
+                          gap: '8px',
                           background: '#f0fdf4',
                           border: '1px solid #bbf7d0',
                           borderRadius: '20px',
@@ -342,6 +343,11 @@ export default function LiveStaffProfile() {
                           {balanceDays} {balanceDays === 1 ? 'day' : 'days'}
                         </span>
                       </div>
+                      {can('attendance.manage') && (
+                        <Button variant="secondary" onClick={() => setAction('leaveBalance')}>
+                          Edit / Add Leave
+                        </Button>
+                      )}
                     </div>
                   }
                 >
@@ -1262,6 +1268,35 @@ export default function LiveStaffProfile() {
                 )}
               </div>
             )}
+            {action === 'leaveBalance' && data && (() => {
+              const year = month.slice(0, 4);
+              const emp = data.employment?.find((e) => e.staffId === person.id);
+              const openingPaidLeaves = emp?.openingPaidLeaves ?? 0;
+              const usage = data.leaveUsage?.find((l) => l.staffId === person.id);
+              const monthlyAllowance =
+                usage?.monthlyAllowance ??
+                data.settings.monthlyPaidLeaveDays ??
+                (data.settings.paidLeaveDays ? Math.max(1, Math.round(data.settings.paidLeaveDays / 12)) : 1);
+              const accruedDays =
+                (usage?.accruedDays ?? monthlyAllowance * 12) +
+                (usage?.openingPaidLeaves !== undefined ? 0 : openingPaidLeaves);
+              const balanceDays =
+                usage?.balanceDays !== undefined
+                  ? usage.balanceDays + (usage?.openingPaidLeaves !== undefined ? 0 : openingPaidLeaves)
+                  : Math.max(0, accruedDays - (usage?.used ?? 0));
+              return (
+                <LeaveBalanceDialog
+                  adapter={adapter}
+                  staff={person}
+                  year={year}
+                  balanceDays={balanceDays}
+                  usage={usage}
+                  monthlyAllowance={monthlyAllowance}
+                  close={close}
+                  saved={saved}
+                />
+              );
+            })()}
             {action === 'salary' && data && (
               <EmploymentDialog
                 adapter={adapter}

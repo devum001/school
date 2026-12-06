@@ -852,12 +852,13 @@ function HrContent({
                     fontWeight: 700,
                   }}
                 >
-                  {Math.max(
-                    0,
-                    data.settings.paidLeaveDays -
-                      (data.leaveUsage?.find((l) => staff.some((p) => p.id === l.staffId))
-                        ?.used ?? 0),
-                  )}
+                  {(() => {
+                    const usage = data.leaveUsage?.find((l) => staff.some((p) => p.id === l.staffId));
+                    return (
+                      usage?.balanceDays ??
+                      Math.max(0, (usage?.accruedDays ?? data.settings.paidLeaveDays) - (usage?.used ?? 0))
+                    );
+                  })()}
                 </span>
                 <span>Leave Balance</span>
               </div>
@@ -929,12 +930,13 @@ function HrContent({
                       fontWeight: 700,
                     }}
                   >
-                    {Math.max(
-                      0,
-                      data.settings.paidLeaveDays -
-                        (data.leaveUsage?.find((l) => staff.some((p) => p.id === l.staffId))
-                          ?.used ?? 0),
-                    )}
+                    {(() => {
+                      const usage = data.leaveUsage?.find((l) => staff.some((p) => p.id === l.staffId));
+                      return (
+                        usage?.balanceDays ??
+                        Math.max(0, (usage?.accruedDays ?? data.settings.paidLeaveDays) - (usage?.used ?? 0))
+                      );
+                    })()}
                   </span>
                   <span>Paid days remaining</span>
                 </div>
@@ -1608,11 +1610,14 @@ function HrContent({
                       <tbody>
                         {displayedLeaves.map((l) => {
                           const staffMember = data.staff.find((p) => p.id === l.staffId);
-                          const remaining = Math.max(
-                            0,
-                            data.settings.paidLeaveDays -
-                              (data.leaveUsage?.find((u) => u.staffId === l.staffId)?.used ?? 0),
-                          );
+                          const staffUsage = data.leaveUsage?.find((u) => u.staffId === l.staffId);
+                          const remaining =
+                            staffUsage?.balanceDays ??
+                            Math.max(
+                              0,
+                              (staffUsage?.accruedDays ?? data.settings.paidLeaveDays) -
+                                (staffUsage?.used ?? 0),
+                            );
                           return (
                             <tr key={l.id}>
                               {tab !== 'self' && (

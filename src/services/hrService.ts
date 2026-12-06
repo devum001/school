@@ -160,6 +160,8 @@ const workspace = z.object({
         absenceDays: z.number().optional(),
         approvedLeaveDays: z.number().optional(),
         monthlyAllowance: z.number().optional(),
+        baseAccruedDays: z.number().optional(),
+        leaveAdjustment: z.number().optional(),
         accruedDays: z.number().optional(),
         balanceDays: z.number().optional(),
         activeMonths: z.number().optional(),

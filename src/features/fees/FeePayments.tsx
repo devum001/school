@@ -17,6 +17,8 @@ export type OpeningReceiptRecord = {
   amount: number;
   date: string;
   studentName: string;
+  guardianName?: string;
+  outstanding?: number;
   admissionNumber: string;
 };
 
@@ -225,6 +227,8 @@ export default function FeePayments({
                             schoolId,
                             studentId,
                             studentName: o.studentName,
+                            guardianName: o.guardianName,
+                            outstanding: o.outstanding,
                             admissionNumber: o.admissionNumber,
                             receipt: `OPENING-${o.yearName}`,
                             amount: o.amount,
@@ -304,11 +308,18 @@ export default function FeePayments({
               recipientName: titleCase(receipt.studentName),
               date: receipt.date,
               createdAt: receipt.createdAt,
-              template: { templateId: 'classic', accent: profile?.school.accentColor || '#245e63' },
+              template:
+                profile?.school.documentTemplates?.feeReceipt ?? {
+                  templateId: 'classic',
+                  accent: profile?.school.accentColor || '#245e63',
+                },
               amount: receipt.amount,
               amountLabel: receipt.reversedAt ? 'Reversed payment' : 'Amount received',
               fields: [
                 { label: 'Student', value: titleCase(receipt.studentName) },
+                ...(receipt.guardianName?.trim()
+                  ? [{ label: 'Father name', value: titleCase(receipt.guardianName.trim()) }]
+                  : []),
                 { label: 'Admission number', value: receipt.admissionNumber },
                 { label: 'Payment date', value: formatCalendarDate(receipt.date) },
                 { label: 'Payment method', value: receipt.method },
@@ -319,6 +330,9 @@ export default function FeePayments({
                     .map((a) => `${a.yearName}: ${money(a.amount)}`)
                     .join('; '),
                 },
+                ...((receipt.outstanding ?? 0) > 0
+                  ? [{ label: 'Outstanding amount', value: money(receipt.outstanding!) }]
+                  : []),
                 {
                   label: 'Status',
                   value: receipt.reversedAt ? `REVERSED: ${receipt.reversalReason}` : 'Received',

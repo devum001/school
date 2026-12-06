@@ -156,6 +156,9 @@ export function feeReceiptFor(state: DemoState, payment: Payment): GeneratedDocu
     template: { ...documentTemplatesFor(state).feeReceipt },
     fields: [
       { label: 'Student', value: row.student.name },
+      ...(row.student.guardian?.name?.trim()
+        ? [{ label: 'Father name', value: row.student.guardian.name.trim() }]
+        : []),
       { label: 'Class / Section', value: `${row.className} · ${row.sectionName}` },
       { label: 'Admission number', value: row.student.admissionNumber },
       { label: 'Fee / Installment', value: labels.join(', ') || 'School fees' },
@@ -170,7 +173,9 @@ export function feeReceiptFor(state: DemoState, payment: Payment): GeneratedDocu
         ? [
             { label: 'Total fee', value: money(progress.total) },
             { label: 'Total paid after this payment', value: money(progress.paid) },
-            { label: 'Remaining amount', value: money(progress.outstanding) },
+            ...(progress.outstanding > 0
+              ? [{ label: 'Outstanding amount', value: money(progress.outstanding) }]
+              : []),
             {
               label: progress.kind === 'One Time' ? 'Fee plan' : 'Installment progress',
               value:

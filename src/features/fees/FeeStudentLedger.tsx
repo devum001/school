@@ -269,6 +269,11 @@ export default function FeeStudentLedger({
                         amount: openingAmount,
                         date: a.asOf || a.start || context.today,
                         studentName: student.name,
+                        guardianName: student.guardianName ?? state.data?.student.guardianName,
+                        outstanding: state.data?.accounts.reduce(
+                          (sum, acc) => sum + accountBalance(acc),
+                          0,
+                        ),
                         admissionNumber: student.code,
                       }
                     : null;

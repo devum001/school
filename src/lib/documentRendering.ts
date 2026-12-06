@@ -175,12 +175,12 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
   );
   context.textAlign = 'left';
   context.fillStyle = '#52686b';
-  context.font = '19px Inter, Arial, sans-serif';
+  context.font = '18px Inter, Arial, sans-serif';
   wrapText(
     context,
     `No. ${documentData.number}`,
     layout.title.x + 18,
-    layout.title.y + 95,
+    id === 'ledger' ? layout.title.y + 92 : layout.title.y + 101,
     layout.title.width - 36,
     22,
     1,
