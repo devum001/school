@@ -57,6 +57,7 @@ const staff = z.object({
   status: z.string(),
   joinedOn: z.string(),
   email: z.string().optional(),
+  loginEmail: z.string().optional(),
   phone: z.string().optional(),
   qualification: z.string().optional(),
   photoDataUrl: z.string().optional(),
@@ -236,7 +237,12 @@ export const rupees = (paise: number) =>
 const staffProfileSchema = z.object({
   workspace: workspace.nullable().optional(),
   account: z
-    .object({ status: z.string(), role: z.string(), membershipId: z.string() })
+    .object({
+      status: z.string(),
+      role: z.string(),
+      membershipId: z.string(),
+      email: z.string().optional(),
+    })
     .nullable()
     .optional(),
   staff,

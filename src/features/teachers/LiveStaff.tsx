@@ -259,7 +259,14 @@ export default function LiveStaff({
                             <td>{titleCase(p.designation || '') || '—'}</td>
                             <td className="staff-contact-cell">
                               <ContactPhone phone={p.phone} name={p.name} />
-                              <small>{p.email}</small>
+                              {p.loginEmail && p.email && p.email !== p.loginEmail ? (
+                                <>
+                                  <small>{p.loginEmail}</small>
+                                  <small>{p.email}</small>
+                                </>
+                              ) : (
+                                <small>{p.loginEmail || p.email}</small>
+                              )}
                             </td>
                             <td>
                               <div className="staff-status-chips">

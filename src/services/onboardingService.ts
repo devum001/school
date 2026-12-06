@@ -36,6 +36,7 @@ export const personSchema = z.object({
   department: z.string().transform(titleCase).optional(),
   designation: z.string().transform(titleCase).optional(),
   email: z.string().optional(),
+  loginEmail: z.string().optional(),
   phone: z.string().optional(),
   joinedOn: z.string().optional(),
   qualification: z.string().transform(titleCase).optional(),

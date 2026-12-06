@@ -171,7 +171,24 @@ export default function LiveStaffProfile() {
                     {titleCase(person.status)}
                   </Badge>
                 </div>
-                <ContactPhone phone={person.phone} name={person.name} />
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }}>
+                  <ContactPhone phone={person.phone} name={person.name} />
+                  {(person.loginEmail || state.data?.account?.email || person.email) && (
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        fontSize: '13px',
+                        color: '#475569',
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      <Mail size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
+                      <span>{person.loginEmail || state.data?.account?.email || person.email}</span>
+                    </span>
+                  )}
+                </div>
                 {(can('staff.edit') || can('staff.manage')) && (
                   <Button variant="secondary" onClick={() => setAction('edit')}>
                     Edit profile
@@ -200,7 +217,7 @@ export default function LiveStaffProfile() {
                 <dl className="staff-profile-details">
                   {[
                     ['Employee ID', person.code],
-                    ['Email', person.email],
+                    ['Email', state.data?.account?.email || person.loginEmail || person.email],
                     ['Joined on', formatCalendarDate(person.joinedOn)],
                     ['Qualification', person.qualification],
                     [
@@ -959,7 +976,7 @@ export default function LiveStaffProfile() {
                                 <Mail size={16} strokeWidth={1.5} /> Registered email
                               </span>
                               <strong style={{ fontSize: '13px', color: '#111827', fontWeight: 600 }}>
-                                {person.email || 'dev@gmail.com'}
+                                {state.data?.account?.email || person.loginEmail || person.email || '—'}
                               </strong>
                             </div>
 
@@ -977,7 +994,7 @@ export default function LiveStaffProfile() {
                                 <Phone size={16} strokeWidth={1.5} /> Phone number
                               </span>
                               <strong style={{ fontSize: '13px', color: '#111827', fontWeight: 600 }}>
-                                {person.phone || '9125789641'}
+                                {person.phone || '—'}
                               </strong>
                             </div>
 
@@ -995,7 +1012,7 @@ export default function LiveStaffProfile() {
                                 <User size={16} strokeWidth={1.5} /> Staff code
                               </span>
                               <strong style={{ fontSize: '13px', color: '#111827', fontWeight: 600 }}>
-                                {person.code || '2121'}
+                                {person.code || '—'}
                               </strong>
                             </div>
                           </div>
