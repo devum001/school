@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { apiService, ApiError } from './apiService';
+import { documentTemplatesSchema } from '../lib/ledgerSchemas';
+import type { DocumentTemplates } from '../types/ledger';
 const profileSchema = z.object({
   school: z.object({
     id: z.string(),
@@ -27,6 +29,7 @@ const profileSchema = z.object({
       .string()
       .regex(/^#[a-f\d]{6}$/i)
       .default('#245e63'),
+    documentTemplates: documentTemplatesSchema.optional(),
     hours: z
       .object({ start: z.string(), end: z.string(), days: z.array(z.string()) })
       .nullable()
@@ -62,6 +65,7 @@ export type ProfileInput = Omit<
   | 'email'
   | 'phone'
   | 'hours'
+  | 'documentTemplates'
 > & {
   revision: number;
   email: string;
@@ -85,4 +89,23 @@ export async function saveSchoolProfile(schoolId: string, input: ProfileInput) {
       'The save response could not be read. Reload to check your changes.',
     );
   return result.data;
+}
+
+export async function saveSchoolDocumentTemplates(
+  schoolId: string,
+  templates: DocumentTemplates,
+): Promise<DocumentTemplates> {
+  const result = z.object({ documentTemplates: documentTemplatesSchema }).safeParse(
+    await apiService.request(`/schools/${encodeURIComponent(schoolId)}/profile/templates`, {
+      method: 'PATCH',
+      body: templates,
+    }),
+  );
+  if (!result.success)
+    throw new ApiError(
+      0,
+      'INVALID_RESPONSE',
+      'The template response could not be read. Reload to check your changes.',
+    );
+  return result.data.documentTemplates;
 }

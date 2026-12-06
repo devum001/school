@@ -15,6 +15,7 @@ import LiveAudit from './LiveAudit';
 import { useEffect } from 'react';
 import { useLiveSchool } from './schoolContext';
 import { updateLiveSnapshotSchool } from '../../lib/repository';
+import { saveSchoolDocumentTemplates } from '../../services/schoolProfileService';
 const sections: Record<string, { id: string; label: string }[]> = {
   'Staff & Payroll': [
     { id: 'departments', label: 'Departments' },
@@ -50,19 +51,26 @@ export default function LiveSchoolSettings() {
 
   useEffect(() => {
     if (context.profile?.school) {
-      updateLiveSnapshotSchool({
-        name: context.profile.school.name,
-        principal: context.profile.school.principalName,
-        logoDataUrl: context.profile.school.logoDataUrl || undefined,
-        city: context.profile.school.city || undefined,
-        phone: context.profile.school.phone || undefined,
-        email: context.profile.school.email || undefined,
-        website: context.profile.school.website || undefined,
-        board: context.profile.school.board || undefined,
-        affiliationNumber: context.profile.school.affiliationNumber || undefined,
-      });
+      updateLiveSnapshotSchool(
+        {
+          id: context.schoolId,
+          name: context.profile.school.name,
+          principal: context.profile.school.principalName,
+          logoDataUrl:
+            context.profile.school.documentTemplates?.branding?.logo !== undefined
+              ? context.profile.school.documentTemplates.branding.logo
+              : context.profile.school.logoDataUrl || undefined,
+          city: context.profile.school.city || undefined,
+          phone: context.profile.school.phone || undefined,
+          email: context.profile.school.email || undefined,
+          website: context.profile.school.website || undefined,
+          board: context.profile.school.board || undefined,
+          affiliationNumber: context.profile.school.affiliationNumber || undefined,
+        },
+        context.profile.school.documentTemplates,
+      );
     }
-  }, [context.profile]);
+  }, [context.schoolId, context.profile]);
   const legacy: Record<string, { tab: string; section?: string }> = {
     Years: { tab: 'Preferences', section: 'context' },
     'Academic years': { tab: 'Preferences', section: 'context' },
@@ -148,7 +156,12 @@ export default function LiveSchoolSettings() {
           );
         if (tab === 'Templates')
           return canManageTemplates ? (
-            <TemplatesSettings />
+            <TemplatesSettings
+              onSaveTemplates={async (next) => {
+                await saveSchoolDocumentTemplates(schoolId, next);
+                reload();
+              }}
+            />
           ) : (
             denied
           );

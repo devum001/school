@@ -246,6 +246,26 @@ export default function FeeStudentLedger({
               studentId={student.id}
               canReverse={can('fees.reverse')}
               changed={refresh}
+              openingRecords={state.data.accounts
+                .map((a) => {
+                  const accountId = a.id ?? a.academicYearId;
+                  const openingAmount = a.installments.reduce(
+                    (sum, inst) => sum + (inst.openingPaid ?? 0),
+                    0,
+                  );
+                  return openingAmount > 0 && accountId
+                    ? {
+                        id: accountId,
+                        accountId,
+                        yearName: a.yearName,
+                        amount: openingAmount,
+                        date: a.asOf || a.start || context.today,
+                        studentName: student.name,
+                        admissionNumber: student.code,
+                      }
+                    : null;
+                })
+                .filter((r): r is NonNullable<typeof r> => Boolean(r))}
             />
             <details className="fee-history">
               <summary>Fee setup history · latest 20 changes</summary>

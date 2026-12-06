@@ -1,4 +1,4 @@
-import { DocumentPreview } from '../../components/shared/GeneratedDocumentPreview';
+import GeneratedDocumentPreview from '../../components/shared/GeneratedDocumentPreview';
 import { useLiveSchool } from '../live/schoolContext';
 import { useCallback, useState } from 'react';
 import { Download } from 'lucide-react';
@@ -8,6 +8,17 @@ import { useRemote } from '../live/useRemote';
 import { money } from '../../lib/config';
 import { formatCalendarDate, titleCase } from '../../lib/displayFormat';
 import { downloadCsv } from '../../lib/download';
+
+export type OpeningReceiptRecord = {
+  id: string;
+  accountId: string;
+  yearName: string;
+  amount: number;
+  date: string;
+  studentName: string;
+  admissionNumber: string;
+};
+
 export default function FeePayments({
   schoolId,
   schoolName,
@@ -19,6 +30,7 @@ export default function FeePayments({
   month,
   onPeriodChange,
   onMonthChange,
+  openingRecords = [],
 }: {
   schoolId: string;
   schoolName: string;
@@ -30,6 +42,7 @@ export default function FeePayments({
   month?: string;
   onPeriodChange?: (period: 'year' | 'cycle') => void;
   onMonthChange?: (month: string) => void;
+  openingRecords?: OpeningReceiptRecord[];
 }) {
   const { profile } = useLiveSchool();
   const [after, setAfter] = useState(''),
@@ -48,7 +61,11 @@ export default function FeePayments({
     <>
       <Panel
         title={studentId ? 'Payments & receipts' : 'Fee transactions'}
-        subtitle="Actual payments only. Opening paid balances are recorded in the student ledger."
+        subtitle={
+          studentId && openingRecords.length > 0
+            ? 'Fee receipts for recorded collections and pre-paid opening setup amounts.'
+            : 'Actual payments only. Opening paid balances are recorded in the student ledger.'
+        }
         action={
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             {onPeriodChange && (
@@ -161,10 +178,57 @@ export default function FeePayments({
                   </td>
                 </tr>
               ))}
+              {openingRecords.map((o) => (
+                <tr key={`opening-${o.id}`}>
+                  <th scope="row">
+                    {titleCase(o.studentName)}
+                    <small>OPENING-{o.yearName}</small>
+                  </th>
+                  <td>{o.date ? formatCalendarDate(o.date) : '—'}</td>
+                  <td className="currency-cell">{money(o.amount)}</td>
+                  <td>Pre-recorded / Paid</td>
+                  <td>
+                    <span className="fee-status paid">Recorded</span>
+                  </td>
+                  <td>
+                    <div className="fee-inline">
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          setReceipt({
+                            id: `opening-${o.id}`,
+                            schoolId,
+                            studentId,
+                            studentName: o.studentName,
+                            admissionNumber: o.admissionNumber,
+                            receipt: `OPENING-${o.yearName}`,
+                            amount: o.amount,
+                            date: o.date,
+                            method: 'Recorded at fee setup',
+                            reference: 'Opening / Pre-paid amount',
+                            reversalReason: '',
+                            createdAt: `${o.date}T00:00:00.000Z`,
+                            allocations: [
+                              {
+                                accountId: o.accountId,
+                                installmentId: 'opening',
+                                yearName: o.yearName,
+                                amount: o.amount,
+                              },
+                            ],
+                          })
+                        }
+                      >
+                        Receipt
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
-        {!state.loading && !state.error && !state.data?.items.length && (
+        {!state.loading && !state.error && !state.data?.items.length && !openingRecords.length && (
           <EmptyState
             title="No payments yet"
             description="Collect a payment from Student Fees to issue a receipt."
@@ -206,7 +270,7 @@ export default function FeePayments({
           description={receipt.receipt}
           onClose={() => setReceipt(null)}
         >
-          <DocumentPreview
+          <GeneratedDocumentPreview
             data={{
               kind: 'Fee Receipt',
               number: receipt.receipt,

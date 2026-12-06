@@ -17,11 +17,19 @@ export function setLiveRepositoryAdapter(adapter: Partial<SchoolRepository> | nu
 }
 
 const TEMPLATES_KEY = 'schoolwell_live_document_templates';
+let liveSchoolId = '';
 
-function getLiveDocumentTemplates(): DocumentTemplates {
+function templatesStorageKey(schoolId = liveSchoolId): string {
+  return schoolId ? `${TEMPLATES_KEY}:${schoolId}` : TEMPLATES_KEY;
+}
+
+function getLiveDocumentTemplates(schoolId = liveSchoolId): DocumentTemplates {
   try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(TEMPLATES_KEY) : null;
-    if (raw) return JSON.parse(raw);
+    if (typeof localStorage !== 'undefined') {
+      const scoped = schoolId ? localStorage.getItem(templatesStorageKey(schoolId)) : null;
+      const raw = scoped ?? localStorage.getItem(TEMPLATES_KEY);
+      if (raw) return JSON.parse(raw);
+    }
   } catch {}
   return DEFAULT_DOCUMENT_TEMPLATES;
 }
@@ -41,10 +49,20 @@ let liveSnapshot: DemoState = {
   documentTemplates: getLiveDocumentTemplates(),
 };
 
-export function updateLiveSnapshotSchool(schoolInfo: Partial<DemoState['school']>) {
+export function updateLiveSnapshotSchool(
+  schoolInfo: Partial<DemoState['school']>,
+  documentTemplates?: DocumentTemplates,
+) {
+  if (schoolInfo.id) {
+    liveSchoolId = schoolInfo.id;
+  }
+  const nextTemplates =
+    documentTemplates ??
+    (schoolInfo.id ? getLiveDocumentTemplates(schoolInfo.id) : liveSnapshot.documentTemplates);
   liveSnapshot = {
     ...liveSnapshot,
     school: { ...liveSnapshot.school, ...schoolInfo },
+    ...(nextTemplates ? { documentTemplates: nextTemplates } : {}),
   };
   notify();
 }
@@ -70,7 +88,7 @@ export const repository: SchoolRepository =
               try {
                 if (typeof localStorage !== 'undefined') {
                   localStorage.setItem(
-                    TEMPLATES_KEY,
+                    templatesStorageKey(),
                     JSON.stringify(liveSnapshot.documentTemplates),
                   );
                 }

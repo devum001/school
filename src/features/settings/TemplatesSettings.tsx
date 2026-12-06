@@ -27,12 +27,17 @@ import { readBrandingImage } from '../../lib/fileUploads';
 import type {
   BrandingAsset,
   DocumentKind,
+  DocumentTemplates,
   GeneratedDocument,
   TemplateId,
 } from '../../types/ledger';
 import '../../styles/ledgers.css';
 
-export default function TemplatesSettings() {
+export default function TemplatesSettings({
+  onSaveTemplates,
+}: {
+  onSaveTemplates?: (next: DocumentTemplates) => Promise<void>;
+} = {}) {
   const { section, navigation } = useSettingsSection([
     { id: 'letterhead', label: 'School Letterhead' },
     { id: 'fee', label: 'Fee Receipt' },
@@ -47,7 +52,8 @@ export default function TemplatesSettings() {
   const kind: DocumentKind = section === 'salary' ? 'Salary Slip' : 'Fee Receipt';
   const [previewId, setPreviewId] = useState<TemplateId | null>(null),
     [zoom, setZoom] = useState(100),
-    [uploading, setUploading] = useState<BrandingAsset | null>(null);
+    [uploading, setUploading] = useState<BrandingAsset | null>(null),
+    [saving, setSaving] = useState(false);
   const dirty = JSON.stringify(draft) !== JSON.stringify(settings),
     guard = useDraftGuard(dirty, () => setDraft(structuredClone(settings)), retainsSettingsDraft);
   const key = kind === 'Fee Receipt' ? 'feeReceipt' : 'salarySlip',
@@ -203,18 +209,24 @@ export default function TemplatesSettings() {
         <div id="document-template-panel">
           <div className="template-tools">
             <Button
-              disabled={!dirty || !!uploading}
-              onClick={() => {
+              disabled={!dirty || !!uploading || saving}
+              onClick={async () => {
+                setSaving(true);
                 try {
                   repository.saveDocumentTemplates(draft);
+                  if (onSaveTemplates) {
+                    await onSaveTemplates(draft);
+                  }
                   notify('Templates saved.');
                   setError('');
                 } catch (cause) {
                   setError(communicationError(cause));
+                } finally {
+                  setSaving(false);
                 }
               }}
             >
-              Save templates
+              {saving ? 'Saving…' : 'Save templates'}
             </Button>
           </div>
           {section !== 'letterhead' && (
@@ -320,22 +332,28 @@ export default function TemplatesSettings() {
                 </Button>
               </div>
               <Button
-                disabled={!!uploading}
-                onClick={() => {
+                disabled={!!uploading || saving}
+                onClick={async () => {
                   const selected = designChoice(choice, previewId),
                     next = { ...draft, [key]: { ...choice, ...selected } };
+                  setSaving(true);
                   try {
                     repository.saveDocumentTemplates(next);
+                    if (onSaveTemplates) {
+                      await onSaveTemplates(next);
+                    }
                     setDraft(next);
                     notify(`${kind} template saved.`);
                     setPreviewId(null);
                     setError('');
                   } catch (cause) {
                     setError(communicationError(cause));
+                  } finally {
+                    setSaving(false);
                   }
                 }}
               >
-                Use this template
+                {saving ? 'Saving…' : 'Use this template'}
               </Button>
             </div>
             <div

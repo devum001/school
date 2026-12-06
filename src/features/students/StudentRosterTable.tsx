@@ -27,7 +27,6 @@ export default function StudentRosterTable({
   const handleRowKeyDown = (
     e: React.KeyboardEvent<HTMLTableRowElement>,
     index: number,
-    rowId: string,
   ) => {
     const table = e.currentTarget.closest('table');
     if (!table) return;
@@ -41,12 +40,6 @@ export default function StudentRosterTable({
       e.preventDefault();
       const prev = allRows[index - 1];
       if (prev) (prev as HTMLElement).focus();
-    } else if (e.key === 'Enter') {
-      const target = e.target as HTMLElement;
-      if (target.tagName !== 'BUTTON' && target.tagName !== 'A') {
-        e.preventDefault();
-        onEdit?.(rowId);
-      }
     }
   };
 
@@ -68,23 +61,13 @@ export default function StudentRosterTable({
           {rows.map((r, index) => (
             <tr
               key={r.id}
-              tabIndex={0}
-              className="clickable-roster-row"
-              title="Click or press Enter to edit student"
-              onKeyDown={(e) => handleRowKeyDown(e, index, r.id)}
-              onClick={(e) => {
-                const target = e.target as HTMLElement;
-                if (!target.closest('button') && !target.closest('a')) {
-                  onEdit?.(r.id);
-                }
-              }}
+              onKeyDown={(e) => handleRowKeyDown(e, index)}
             >
               <td className="mono">{r.rollNumber ?? '—'}</td>
               <td>
                 <Link
                   className="text-link"
                   to={studentHref(r.studentId)}
-                  onClick={(e) => e.stopPropagation()}
                 >
                   {r.name}
                 </Link>

@@ -1,6 +1,6 @@
 import { portalAccess } from './portalAccess';
 import TopbarControls from '../../components/layout/TopbarControls';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronsUpDown, LogOut } from 'lucide-react';
@@ -9,6 +9,7 @@ import { AppIcon, Button, LoadingOverlay, Modal, PageHeading, Panel } from '../.
 import { getSchoolProfile } from '../../services/schoolProfileService';
 import { schoolAccessService } from '../../services/schoolAccessService';
 import { setupApi } from '../../services/schoolSetupService';
+import { updateLiveSnapshotSchool } from '../../lib/repository';
 import { useSession } from '../auth/useSession';
 import { sessionStore } from '../auth/sessionStore';
 import { SchoolContext, type SchoolContextValue } from './schoolContext';
@@ -45,6 +46,28 @@ function VerifiedSchool({ schoolId }: { schoolId: string }) {
     [schoolId],
   );
   const state = useRemote(load);
+  const profile = state.data?.profile ?? null;
+  useEffect(() => {
+    if (!profile?.school) return;
+    updateLiveSnapshotSchool(
+      {
+        id: schoolId,
+        name: profile.school.name,
+        principal: profile.school.principalName,
+        logoDataUrl:
+          profile.school.documentTemplates?.branding?.logo !== undefined
+            ? profile.school.documentTemplates.branding.logo
+            : profile.school.logoDataUrl || undefined,
+        city: profile.school.city || undefined,
+        phone: profile.school.phone || undefined,
+        email: profile.school.email || undefined,
+        website: profile.school.website || undefined,
+        board: profile.school.board || undefined,
+        affiliationNumber: profile.school.affiliationNumber || undefined,
+      },
+      profile.school.documentTemplates,
+    );
+  }, [schoolId, profile]);
   if (state.error)
     return (
       <main className="live-login">
@@ -58,7 +81,6 @@ function VerifiedSchool({ schoolId }: { schoolId: string }) {
   if (!session) return null;
   const fallbackSchoolName =
     session.memberships.find((m) => m.schoolId === schoolId)?.schoolName ?? 'School workspace';
-  const profile = state.data?.profile ?? null;
   const access: SchoolContextValue['access'] = state.data?.access ?? {
     schoolId,
     membershipId: '',
