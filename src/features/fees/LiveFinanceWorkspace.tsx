@@ -457,6 +457,8 @@ function FeeWorkspace({
           schoolName={context.schoolName}
           yearId={context.yearId}
           canReverse={can('fees.reverse')}
+          canEdit={can('fees.collect') || can('fees.manage')}
+          maxDate={context.today}
           changed={refresh}
         />
       ) : (

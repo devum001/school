@@ -3,6 +3,7 @@ import { useLiveSchool } from '../live/schoolContext';
 import { useCallback, useState } from 'react';
 import { Download } from 'lucide-react';
 import { Button, EmptyState, Modal, Panel, LoadingOverlay, PickerInput } from '../../components/ui/Primitives';
+import CalendarDateInput from '../../components/ui/CalendarDateInput';
 import { feeApi, type FeePayment } from '../../services/feeService';
 import { useRemote } from '../live/useRemote';
 import { money } from '../../lib/config';
@@ -25,6 +26,8 @@ export default function FeePayments({
   studentId = '',
   yearId = '',
   canReverse,
+  canEdit = false,
+  maxDate,
   changed,
   period,
   month,
@@ -37,6 +40,8 @@ export default function FeePayments({
   studentId?: string;
   yearId?: string;
   canReverse: boolean;
+  canEdit?: boolean;
+  maxDate?: string;
   changed?: () => void;
   period?: 'year' | 'cycle';
   month?: string;
@@ -48,6 +53,11 @@ export default function FeePayments({
   const [after, setAfter] = useState(''),
     [history, setHistory] = useState<string[]>([]),
     [receipt, setReceipt] = useState<FeePayment | null>(null),
+    [editing, setEditing] = useState<FeePayment | null>(null),
+    [editAmount, setEditAmount] = useState(''),
+    [editDate, setEditDate] = useState(''),
+    [editMethod, setEditMethod] = useState('Cash'),
+    [editReference, setEditReference] = useState(''),
     [reverse, setReverse] = useState<FeePayment | null>(null),
     [reason, setReason] = useState(''),
     [busy, setBusy] = useState(false),
@@ -162,6 +172,21 @@ export default function FeePayments({
                       <Button variant="secondary" onClick={() => setReceipt(p)}>
                         Receipt
                       </Button>
+                      {canEdit && !p.reversedAt && (
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setEditing(p);
+                            setEditAmount(String(p.amount / 100));
+                            setEditDate(p.date);
+                            setEditMethod(p.method);
+                            setEditReference(p.reference || '');
+                            setError('');
+                          }}
+                        >
+                          Edit
+                        </Button>
+                      )}
                       {canReverse && !p.reversedAt && (
                         <Button
                           variant="secondary"
@@ -301,6 +326,110 @@ export default function FeePayments({
               ],
             }}
           />
+        </Modal>
+      )}
+      {editing && (
+        <Modal
+          open
+          title="Edit fee receipt"
+          description={`${editing.receipt} · ${titleCase(editing.studentName)}`}
+          onClose={() => {
+            if (!busy) setEditing(null);
+          }}
+        >
+          <form
+            className="fee-dialog"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const paise = Math.round(Number(editAmount) * 100);
+              if (!Number.isFinite(paise) || paise <= 0) {
+                setError('Enter a valid amount greater than ₹0.');
+                return;
+              }
+              setBusy(true);
+              setError('');
+              try {
+                await feeApi.editPayment(schoolId, editing.id, {
+                  amount: paise,
+                  date: editDate,
+                  method: editMethod,
+                  reference: editReference.trim(),
+                });
+                setEditing(null);
+                state.reload();
+                changed?.();
+              } catch (err) {
+                setError(
+                  err instanceof Error ? err.message : 'Receipt changes could not be saved.',
+                );
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy && (
+              <LoadingOverlay loading={busy} local label="Saving receipt…">
+                <div />
+              </LoadingOverlay>
+            )}
+            <div className="fee-form-grid">
+              <label className="field">
+                Amount received (₹)
+                <input
+                  type="number"
+                  min="1"
+                  max="10000000"
+                  step="0.01"
+                  required
+                  value={editAmount}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setEditAmount(e.target.value)}
+                />
+              </label>
+              <label className="field">
+                Payment date
+                <CalendarDateInput
+                  required
+                  max={maxDate}
+                  value={editDate}
+                  onChange={(e) => setEditDate(e.target.value)}
+                />
+              </label>
+              <label className="field">
+                Payment method
+                <select value={editMethod} onChange={(e) => setEditMethod(e.target.value)}>
+                  {['Cash', 'UPI', 'Bank transfer', 'Card', 'Cheque'].map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                Reference
+                <input
+                  maxLength={120}
+                  placeholder="e.g. UPI / Cheque / Txn ID"
+                  value={editReference}
+                  onChange={(e) => setEditReference(e.target.value)}
+                />
+              </label>
+            </div>
+            {error && (
+              <p role="alert" className="form-error">
+                {error}
+              </p>
+            )}
+            <footer className="modal-actions">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => setEditing(null)}
+              >
+                Cancel
+              </Button>
+              <Button disabled={busy}>{busy ? 'Saving…' : 'Save receipt'}</Button>
+            </footer>
+          </form>
         </Modal>
       )}
       {reverse && (

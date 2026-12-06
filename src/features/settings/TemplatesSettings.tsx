@@ -135,6 +135,7 @@ export default function TemplatesSettings({
                   ['footer', 'Footer', '2480 × 262 px'],
                   ['signature', 'Official signature', '1040 × 560 px'],
                   ['stamp', 'School stamp', '800 × 800 px'],
+                  ['watermark', 'Receipt watermark (optional)', '800 × 800 px'],
                 ] as const
               ).map(([asset, label, size]) => (
                 <div className="branding-asset" key={asset}>
@@ -207,7 +208,26 @@ export default function TemplatesSettings({
           </section>
         )}
         <div id="document-template-panel">
-          <div className="template-tools">
+          <div className="template-tools" style={{ gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+            {section !== 'letterhead' && (
+              <label
+                className="live-check"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, margin: 0, cursor: 'pointer', fontSize: 13.5, fontWeight: 500 }}
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(choice.watermark)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setDraft((current) => ({
+                      ...current,
+                      [key]: { ...current[key], watermark: checked },
+                    }));
+                  }}
+                />
+                Show logo watermark on {kind.toLowerCase()}
+              </label>
+            )}
             <Button
               disabled={!dirty || !!uploading || saving}
               onClick={async () => {
@@ -314,6 +334,23 @@ export default function TemplatesSettings({
                     });
                   }}
                 />
+              </label>
+              <label
+                className="live-check"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, margin: 0, cursor: 'pointer', fontSize: 13 }}
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(choice.watermark)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setDraft((current) => ({
+                      ...current,
+                      [key]: { ...current[key], watermark: checked },
+                    }));
+                  }}
+                />
+                Logo watermark
               </label>
               <div className="template-zoom-controls">
                 <Button

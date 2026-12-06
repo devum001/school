@@ -104,6 +104,9 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
     layout = documentLayout(documentData.kind, id),
     hex = documentData.template.accent;
   paintTemplateAccent(context, documentData.kind, id, hex);
+  const watermarkSrc = documentData.template.watermark
+    ? documentData.branding?.watermark || documentData.branding?.logo || documentData.schoolLogo
+    : undefined;
   const light =
     parseInt(hex.slice(1, 3), 16) * 0.299 +
       parseInt(hex.slice(3, 5), 16) * 0.587 +
@@ -132,6 +135,12 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
       fitted.height,
     );
   };
+  if (watermarkSrc) {
+    context.save();
+    context.globalAlpha = 0.08;
+    await drawAsset(watermarkSrc, { x: 340, y: 530, width: 520, height: 520 });
+    context.restore();
+  }
   await drawAsset(documentData.branding?.header, layout.header, true);
   const logo = documentData.branding?.logo ?? documentData.schoolLogo;
   if (layout.centered) {

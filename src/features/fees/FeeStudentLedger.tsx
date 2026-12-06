@@ -189,16 +189,22 @@ export default function FeeStudentLedger({
                           return (
                             <tr key={i.id}>
                               <td>
-                                <div style={{ fontWeight: 500 }}>{formatCalendarDate(i.dueDate)}</div>
-                                {bal > 0 && i.dueDate < context.today && (
-                                  <div style={{ fontSize: 11, color: '#dc2626', fontWeight: 600 }}>
-                                    Overdue
-                                  </div>
-                                )}
-                                {bal > 0 && i.dueDate === context.today && (
-                                  <div style={{ fontSize: 11, color: '#d97706', fontWeight: 600 }}>
-                                    Due today
-                                  </div>
+                                {bal > 0 ? (
+                                  <>
+                                    <div style={{ fontWeight: 500 }}>{formatCalendarDate(i.dueDate)}</div>
+                                    {i.dueDate < context.today && (
+                                      <div style={{ fontSize: 11, color: '#dc2626', fontWeight: 600 }}>
+                                        Overdue
+                                      </div>
+                                    )}
+                                    {i.dueDate === context.today && (
+                                      <div style={{ fontSize: 11, color: '#d97706', fontWeight: 600 }}>
+                                        Due today
+                                      </div>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span style={{ color: 'var(--muted, #64748b)' }}>—</span>
                                 )}
                               </td>
                               <td className="currency-cell">{money(i.amount)}</td>
@@ -245,6 +251,8 @@ export default function FeeStudentLedger({
               schoolName={context.schoolName}
               studentId={student.id}
               canReverse={can('fees.reverse')}
+              canEdit={can('fees.collect') || can('fees.manage')}
+              maxDate={context.today}
               changed={refresh}
               openingRecords={state.data.accounts
                 .map((a) => {

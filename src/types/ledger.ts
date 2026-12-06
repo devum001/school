@@ -3,9 +3,10 @@ export type TemplateId = 'classic' | 'ribbon' | 'ledger' | 'minimal' | 'frame' |
 export interface TemplateChoice {
   templateId: TemplateId;
   accent: string;
+  watermark?: boolean;
   colors?: Partial<Record<TemplateId, string>>;
 }
-export type BrandingAsset = 'logo' | 'header' | 'footer' | 'signature' | 'stamp';
+export type BrandingAsset = 'logo' | 'header' | 'footer' | 'signature' | 'stamp' | 'watermark';
 export type DocumentBranding = Partial<Record<BrandingAsset, string | null>>;
 export interface DocumentTemplates {
   branding?: DocumentBranding;

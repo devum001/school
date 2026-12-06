@@ -11,12 +11,13 @@ export const imageDataSchema = z.union([
     .string()
     .max(300)
     .regex(
-      /^\/api(?:\/v\d+)?\/branding-assets\/[a-f\d]{24}\/(logo|header|footer|signature|stamp)-[a-zA-Z0-9_-]+\.(png|jpg|webp)$/,
+      /^\/api(?:\/v\d+)?\/branding-assets\/[a-f\d]{24}\/(logo|header|footer|signature|stamp|watermark)-[a-zA-Z0-9_-]+\.(png|jpg|webp)$/,
     ),
 ]);
 export const templateChoiceSchema = z.object({
   templateId: z.enum(TEMPLATE_IDS),
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  watermark: z.boolean().optional(),
   colors: z.partialRecord(z.enum(TEMPLATE_IDS), z.string().regex(/^#[0-9a-fA-F]{6}$/)).optional(),
 });
 export const documentBrandingSchema = z.object({
@@ -25,6 +26,7 @@ export const documentBrandingSchema = z.object({
   footer: imageDataSchema.nullable().optional(),
   signature: imageDataSchema.nullable().optional(),
   stamp: imageDataSchema.nullable().optional(),
+  watermark: imageDataSchema.nullable().optional(),
 });
 export const documentTemplatesSchema = z.object({
   feeReceipt: templateChoiceSchema,

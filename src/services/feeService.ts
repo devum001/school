@@ -309,6 +309,11 @@ export const feeApi = {
   ) => save(school, `/accounts/${accountId}/correct-opening`, body),
   reverse: (school: string, paymentId: string, reason: string) =>
     save(school, `/payments/${paymentId}/reverse`, { reason }),
+  editPayment: (
+    school: string,
+    paymentId: string,
+    body: { amount: number; date: string; method: string; reference: string },
+  ) => save(school, `/payments/${paymentId}/edit`, body),
 };
 export const installmentBalance = (i: FeeAccount['installments'][number]) =>
   i.amount - i.openingPaid - i.paid;

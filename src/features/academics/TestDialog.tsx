@@ -20,11 +20,13 @@ export default function TestDialog({
   classId,
   exam,
   onClose,
+  onDelete,
   onCreated,
 }: {
   classId: string;
   exam?: Examination;
   onClose: () => void;
+  onDelete?: () => void;
   onCreated: (id: string) => void;
 }) {
   const state = useSchool(),
@@ -466,13 +468,20 @@ export default function TestDialog({
               {error}
             </p>
           )}
-          <div className="modal-actions">
-            <Button type="button" variant="secondary" onClick={guard.requestClose}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? 'Saving…' : exam ? 'Save test' : 'Create Test'}
-            </Button>
+          <div className="modal-actions" style={{ justifyContent: exam && onDelete ? 'space-between' : undefined }}>
+            {exam && onDelete && (
+              <Button type="button" variant="danger" disabled={saving} onClick={onDelete}>
+                Delete Test
+              </Button>
+            )}
+            <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
+              <Button type="button" variant="secondary" onClick={guard.requestClose}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Saving…' : exam ? 'Save test' : 'Create Test'}
+              </Button>
+            </div>
           </div>
         </form>
       )}

@@ -57,6 +57,7 @@ export function designChoice(choice: TemplateChoice, id: TemplateId): TemplateCh
   return {
     templateId: id,
     accent: choice.colors?.[id] ?? (choice.templateId === id ? choice.accent : '#19494d'),
+    ...(choice.watermark ? { watermark: true } : {}),
   };
 }
 export function documentWithBranding(

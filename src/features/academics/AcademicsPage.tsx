@@ -6,7 +6,7 @@ import { useState } from 'react';
 
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { MoreVertical, ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 
 import { useSchool } from '../../app/useSchool';
 
@@ -210,30 +210,25 @@ export default function AcademicsPage() {
                           <AppIcon name="edit" size={18} />
                         </Button>
                         {canCreateTest && (!feature?.canEditTest || feature.canEditTest(e.id)) && (
-                          <details className="academic-test-menu">
-                            <summary aria-label={`More options for ${e.name}`}>
-                              <MoreVertical size={19} />
-                            </summary>
-                            <div>
-                              <button
-                                onClick={(event) => {
-                                  event.currentTarget.closest('details')?.removeAttribute('open');
-                                  setEditing(e);
-                                }}
-                              >
-                                Edit Test
-                              </button>
-                              <button
-                                className="delete-action"
-                                onClick={(event) => {
-                                  event.currentTarget.closest('details')?.removeAttribute('open');
-                                  setDeleting(e);
-                                }}
-                              >
-                                Delete Test
-                              </button>
-                            </div>
-                          </details>
+                          <>
+                            <Button
+                              variant="ghost"
+                              aria-label={`Edit ${e.name}`}
+                              title="Edit Test"
+                              onClick={() => setEditing(e)}
+                            >
+                              <Pencil size={16} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              className="delete-action"
+                              aria-label={`Delete ${e.name}`}
+                              title="Delete Test"
+                              onClick={() => setDeleting(e)}
+                            >
+                              <Trash2 size={16} />
+                            </Button>
+                          </>
                         )}
                       </div>
                     )}
@@ -278,6 +273,11 @@ export default function AcademicsPage() {
           classId={classId}
           exam={editing}
           onClose={() => setEditing(null)}
+          onDelete={() => {
+            const target = editing;
+            setEditing(null);
+            setDeleting(target);
+          }}
           onCreated={(id) => {
             const updated = data.getSnapshot().exams.find((e) => e.id === id)!;
             setEditing(null);
