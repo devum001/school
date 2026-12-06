@@ -36,7 +36,7 @@ import '../../styles/ledgers.css';
 export default function TemplatesSettings({
   onSaveTemplates,
 }: {
-  onSaveTemplates?: (next: DocumentTemplates) => Promise<void>;
+  onSaveTemplates?: (next: DocumentTemplates) => Promise<DocumentTemplates | void>;
 } = {}) {
   const { section, navigation } = useSettingsSection([
     { id: 'letterhead', label: 'School Letterhead' },
@@ -213,10 +213,13 @@ export default function TemplatesSettings({
               onClick={async () => {
                 setSaving(true);
                 try {
-                  repository.saveDocumentTemplates(draft);
+                  let saved = draft;
                   if (onSaveTemplates) {
-                    await onSaveTemplates(draft);
+                    const remote = await onSaveTemplates(draft);
+                    if (remote) saved = remote;
                   }
+                  repository.saveDocumentTemplates(saved);
+                  setDraft(structuredClone(saved));
                   notify('Templates saved.');
                   setError('');
                 } catch (cause) {
@@ -338,11 +341,13 @@ export default function TemplatesSettings({
                     next = { ...draft, [key]: { ...choice, ...selected } };
                   setSaving(true);
                   try {
-                    repository.saveDocumentTemplates(next);
+                    let saved = next;
                     if (onSaveTemplates) {
-                      await onSaveTemplates(next);
+                      const remote = await onSaveTemplates(next);
+                      if (remote) saved = remote;
                     }
-                    setDraft(next);
+                    repository.saveDocumentTemplates(saved);
+                    setDraft(structuredClone(saved));
                     notify(`${kind} template saved.`);
                     setPreviewId(null);
                     setError('');

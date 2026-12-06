@@ -2,10 +2,18 @@ import { z } from 'zod';
 export const TEMPLATE_IDS = ['classic', 'ribbon', 'ledger', 'minimal', 'frame', 'sidebar'] as const;
 export const PAYMENT_METHODS = ['Cash', 'UPI', 'Bank', 'Bank transfer', 'Card', 'Cheque'] as const;
 export const moneySchema = z.number().int().min(0).max(100000000000);
-export const imageDataSchema = z
-  .string()
-  .max(700000)
-  .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/);
+export const imageDataSchema = z.union([
+  z
+    .string()
+    .max(5000000)
+    .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/),
+  z
+    .string()
+    .max(300)
+    .regex(
+      /^\/api(?:\/v\d+)?\/branding-assets\/[a-f\d]{24}\/(logo|header|footer|signature|stamp)-[a-zA-Z0-9_-]+\.(png|jpg|webp)$/,
+    ),
+]);
 export const templateChoiceSchema = z.object({
   templateId: z.enum(TEMPLATE_IDS),
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),

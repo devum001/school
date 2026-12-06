@@ -1,4 +1,5 @@
 import { imageArtworkBounds, fitArtwork } from './artwork';
+import { apiBaseUrl } from '../services/runtimeConfig';
 import type { GeneratedDocument, TemplateId } from '../types/ledger';
 import { money } from './config';
 import {
@@ -16,18 +17,32 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   sidebar: 'Side Accent',
 };
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
+function resolveAssetUrl(src: string): string {
+  if (!src.startsWith('/api')) return src;
+  if (typeof window === 'undefined' || !apiBaseUrl) return src;
+  try {
+    const apiOrigin = new URL(apiBaseUrl, window.location.origin).origin;
+    return apiOrigin !== window.location.origin ? `${apiOrigin}${src}` : src;
+  } catch {
+    return src;
+  }
+}
 function loadImage(src: string): Promise<HTMLImageElement> {
-  const cached = imageCache.get(src);
+  const resolved = resolveAssetUrl(src);
+  const cached = imageCache.get(resolved);
   if (cached) return cached;
   const loading = new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
+    if (!resolved.startsWith('data:')) {
+      image.crossOrigin = 'anonymous';
+    }
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error('Document image could not be loaded.'));
-    image.src = src;
+    image.src = resolved;
   });
   if (imageCache.size >= 24) imageCache.delete(imageCache.keys().next().value!);
-  imageCache.set(src, loading);
-  loading.catch(() => imageCache.delete(src));
+  imageCache.set(resolved, loading);
+  loading.catch(() => imageCache.delete(resolved));
   return loading;
 }
 function wrapText(

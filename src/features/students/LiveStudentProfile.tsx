@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { safeReturnPath } from '../../lib/filterPersistence';
+import { repository } from '../../lib/repository';
 import { SchoolFeatureContext, type SchoolFeatureData } from '../../app/schoolFeatureContext';
 import { Button, LoadingOverlay, Panel } from '../../components/ui/Primitives';
 import EntityDocuments from '../../components/shared/EntityDocuments';
@@ -18,7 +19,7 @@ const unsupported = async (): Promise<never> => {
   throw new Error('Use the class workspace to update learning records.');
 };
 export default function LiveStudentProfile({ yearId }: { yearId: string | null }) {
-  const { schoolId, access } = useLiveSchool(),
+  const { schoolId, access, profile } = useLiveSchool(),
     { studentId = '' } = useParams(),
     [params] = useSearchParams(),
     navigate = useNavigate();
@@ -55,13 +56,32 @@ export default function LiveStudentProfile({ yearId }: { yearId: string | null }
     );
   const data = state.data,
     row = data.row;
+  const liveSnap = repository.getSnapshot();
+  const liveTemplates = profile?.school.documentTemplates ?? liveSnap.documentTemplates;
+  const featureState = {
+    ...data.snapshot.state,
+    school: {
+      ...data.snapshot.state.school,
+      ...(profile?.school
+        ? {
+            name: profile.school.name,
+            principal: profile.school.principalName,
+            logoDataUrl:
+              profile.school.documentTemplates?.branding?.logo !== undefined
+                ? profile.school.documentTemplates.branding.logo
+                : profile.school.logoDataUrl || undefined,
+          }
+        : {}),
+    },
+    ...(liveTemplates ? { documentTemplates: liveTemplates } : {}),
+  };
   const feature: SchoolFeatureData = {
-    state: data.snapshot.state,
+    state: featureState,
     mode: 'live',
     today: data.snapshot.today,
     canManage: false,
     unavailable: [],
-    getSnapshot: () => data.snapshot.state,
+    getSnapshot: () => featureState,
     createTest: unsupported,
     updateTest: unsupported,
     deleteTest: unsupported,

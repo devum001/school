@@ -158,8 +158,9 @@ export default function LiveSchoolSettings() {
           return canManageTemplates ? (
             <TemplatesSettings
               onSaveTemplates={async (next) => {
-                await saveSchoolDocumentTemplates(schoolId, next);
+                const saved = await saveSchoolDocumentTemplates(schoolId, next);
                 reload();
+                return saved;
               }}
             />
           ) : (

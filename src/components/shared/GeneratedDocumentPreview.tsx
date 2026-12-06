@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSchool } from '../../app/useSchool';
 import { documentWithBranding } from '../../lib/documentData';
+import { repository } from '../../lib/repository';
 import type { GeneratedDocument } from '../../types/ledger';
 import { AppIcon, Button } from '../ui/Primitives';
 import {
@@ -22,10 +23,13 @@ export default function GeneratedDocumentPreview({
   brandingMode?: 'school' | 'draft';
 }) {
   const state = useSchool();
-  const renderedData = useMemo(
-    () => (brandingMode === 'draft' ? data : documentWithBranding(state, data)),
-    [state, data, brandingMode],
-  );
+  const renderedData = useMemo(() => {
+    if (brandingMode === 'draft') return data;
+    const effectiveState = state.documentTemplates
+      ? state
+      : { ...state, documentTemplates: repository.getSnapshot().documentTemplates };
+    return documentWithBranding(effectiveState, data);
+  }, [state, data, brandingMode]);
   return <DocumentPreview data={renderedData} compact={compact} actions={actions} />;
 }
 // Receives verified document data directly, without subscribing to demo persistence.
