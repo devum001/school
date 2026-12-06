@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bus, Building2, ChevronDown } from 'lucide-react';
 import { useFeedback } from '../../../app/useFeedback';
+import { getStickyViewportTop } from '../../../lib/stickyHeaderOffset';
 import {
   Button,
   EmptyState,
@@ -148,6 +149,17 @@ function buildAgreementForRow(row: EditableRow, defaultDueDate: string): FeeAgre
   );
   const dueStart = dueDates[0] || defaultDueDate;
   const existingInst = row.student.account?.installments ?? [];
+  const hasRealPayments = existingInst.some((i) => i.paid > 0);
+  let remainingOpening = openingPaise;
+  const effectiveExisting = hasRealPayments
+    ? existingInst
+    : [...existingInst]
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+        .map((i) => {
+          const op = i.openingPaid > 0 ? Math.min(i.openingPaid, remainingOpening) : 0;
+          remainingOpening -= op;
+          return { ...i, openingPaid: op };
+        });
 
   const baseInstallments =
     existingInst.length === count
@@ -166,7 +178,7 @@ function buildAgreementForRow(row: EditableRow, defaultDueDate: string): FeeAgre
   const installments = rebalanceInstallments(
     netPaise,
     baseInstallments,
-    existingInst,
+    effectiveExisting,
     dueStart,
   ).map((inst, idx) => ({
     ...inst,
@@ -272,16 +284,21 @@ function FeeStickyTableHeader({
     const checkSticky = () => {
       const wrapRect = wrap.getBoundingClientRect();
       const theadRect = thead.getBoundingClientRect();
-      const shouldStick = theadRect.top <= 0 && wrapRect.bottom > 60;
+      const stickyTop = getStickyViewportTop();
+      const shouldStick = theadRect.top <= stickyTop && wrapRect.bottom > stickyTop + 60;
 
       if (shouldStick !== isStickyRef.current) {
         if (shouldStick) {
           measureLayout();
         }
         setIsSticky(shouldStick);
-      } else if (shouldStick && outerRef.current) {
-        outerRef.current.style.left = `${wrapRect.left}px`;
-        outerRef.current.style.width = `${wrapRect.width}px`;
+      }
+      if (outerRef.current) {
+        outerRef.current.style.top = `${stickyTop}px`;
+        if (shouldStick) {
+          outerRef.current.style.left = `${wrapRect.left}px`;
+          outerRef.current.style.width = `${wrapRect.width}px`;
+        }
       }
       ticking = false;
     };
@@ -293,8 +310,9 @@ function FeeStickyTableHeader({
       }
     };
 
-    window.addEventListener('scroll', onWindowScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onWindowScroll);
+    checkSticky();
+    window.addEventListener('scroll', onWindowScroll, { passive: true, capture: true });
+    return () => window.removeEventListener('scroll', onWindowScroll, { capture: true });
   }, [measureLayout, tableWrapRef, theadRef]);
 
   // Sync horizontal scrolling from table to floating header with zero frame lag
@@ -393,10 +411,10 @@ function FeeStickyTableHeader({
       onTouchEnd={onHeaderTouchEnd}
       style={{
         position: 'fixed',
-        top: 0,
+        top: getStickyViewportTop(),
         left: layout.left,
         width: layout.width,
-        zIndex: 40,
+        zIndex: 49,
         overflow: 'hidden',
         pointerEvents: 'auto',
       }}
@@ -532,34 +550,46 @@ export default function FeeOnboardingWorkspace({
     defaultDueDatesForCount(1, defaultDueDate),
   );
 
-  const loadDirectory = useCallback(async () => {
-    if (!context.yearId) return;
-    setLoading(true);
-    setError('');
-    try {
-      const res = await feeApi.directory(schoolId, {
-        yearId: context.yearId,
-        classId: classId || undefined,
-        sectionId: sectionId || undefined,
-        search: search.trim() || undefined,
-        page,
-      });
-      const initialMap: Record<string, EditableRow> = {};
-      const ids: string[] = [];
-      for (const item of res.items) {
-        ids.push(item.id);
-        initialMap[item.id] = createRowFromStudent(item, defaultDueDate);
+  const loadDirectory = useCallback(
+    async (savedStudentIds?: Set<string>) => {
+      if (!context.yearId) return;
+      setLoading(true);
+      setError('');
+      try {
+        const res = await feeApi.directory(schoolId, {
+          yearId: context.yearId,
+          classId: classId || undefined,
+          sectionId: sectionId || undefined,
+          search: search.trim() || undefined,
+          page,
+        });
+        const initialMap: Record<string, EditableRow> = {};
+        const ids: string[] = [];
+        for (const item of res.items) {
+          ids.push(item.id);
+          initialMap[item.id] = createRowFromStudent(item, defaultDueDate);
+        }
+        setOrderedIds(ids);
+        setRowsById((prev) => {
+          if (!savedStudentIds) return initialMap;
+          const merged: Record<string, EditableRow> = { ...initialMap };
+          for (const [id, oldRow] of Object.entries(prev)) {
+            if (oldRow.dirty && !savedStudentIds.has(id) && merged[id]) {
+              merged[id] = oldRow;
+            }
+          }
+          return merged;
+        });
+        setTotalMatching(res.total);
+        setSelectedIds((prev) => prev.filter((id) => initialMap[id]));
+      } catch (err) {
+        setError(communicationError(err));
+      } finally {
+        setLoading(false);
       }
-      setOrderedIds(ids);
-      setRowsById(initialMap);
-      setTotalMatching(res.total);
-      setSelectedIds((prev) => prev.filter((id) => initialMap[id]));
-    } catch (err) {
-      setError(communicationError(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [classId, context.yearId, defaultDueDate, page, schoolId, search, sectionId]);
+    },
+    [classId, context.yearId, defaultDueDate, page, schoolId, search, sectionId],
+  );
 
   useEffect(() => {
     void loadDirectory();
@@ -597,72 +627,114 @@ export default function FeeOnboardingWorkspace({
     });
   };
 
-  const applyBulkToTargets = () => {
-    if (selectedIds.length <= 1) {
-      setError('Select more than 1 student to apply bulk fee rules.');
+  const saveTargetRows = async (targets: EditableRow[], savedSet?: Set<string>) => {
+    setSaving(true);
+    setError('');
+    try {
+      const agreements: FeeAgreement[] = [];
+      const openingRows: ReturnType<typeof previousYearOpeningRow>[] = [];
+
+      for (const row of targets) {
+        const built = buildAgreementForRow(row, defaultDueDate);
+        if (built) agreements.push(built);
+        const oldDuePaise = toPaise(row.previousDueAmount);
+        if (!row.hasExistingPreviousDue && oldDuePaise > 0) {
+          openingRows.push(
+            previousYearOpeningRow(
+              row.student.id,
+              oldDuePaise,
+              year?.start || context.today,
+              context.today,
+            ),
+          );
+        }
+      }
+
+      if (agreements.length === 0 && openingRows.length === 0) {
+        setError('Enter valid fee amounts greater than ₹0 before saving.');
+        return;
+      }
+
+      for (let i = 0; i < agreements.length; i += 25) {
+        await feeApi.agreements(schoolId, context.yearId, agreements.slice(i, i + 25));
+      }
+      for (let i = 0; i < openingRows.length; i += 25) {
+        await feeApi.opening(schoolId, context.yearId, openingRows.slice(i, i + 25));
+      }
+
+      const savedCount = Math.max(agreements.length, openingRows.length);
+      notify(`Saved fee setup for ${savedCount} student${savedCount === 1 ? '' : 's'}.`);
+      await loadDirectory(savedSet);
+    } catch (err) {
+      setError(communicationError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const applyBulkToTargets = async () => {
+    if (selectedIds.length === 0) {
+      setError('Select at least 1 student to fill and save fee rules.');
       return;
     }
     const targetIds = selectedIds;
-    setError('');
-    setRowsById((prev) => {
-      const next = { ...prev };
-      for (const id of targetIds) {
-        const row = next[id];
-        if (!row) continue;
-        const updated: EditableRow = { ...row, dirty: true };
-        if (bulkTuition.trim() !== '') {
-          updated.tuitionFee = bulkTuition.trim();
-        }
-        if (bulkBusMode === 'enable') {
-          updated.transportActive = true;
-          updated.transportMonths = bulkBusMonths;
-          if (bulkBusFee.trim() !== '') {
-            updated.transportFee = bulkBusFee.trim();
-            updated.transportAnnualFee =
-              bulkBusMonths === 12
-                ? bulkBusFee.trim()
-                : String(Math.round(Number(bulkBusFee) * (12 / bulkBusMonths)));
-          }
-        } else if (bulkBusMode === 'disable') {
-          updated.transportActive = false;
-          updated.transportFee = '';
-        }
-        if (bulkHostelMode === 'enable') {
-          updated.hostelActive = true;
-          updated.hostelMonths = bulkHostelMonths;
-          if (bulkHostelFee.trim() !== '') {
-            updated.hostelFee = bulkHostelFee.trim();
-            updated.hostelAnnualFee =
-              bulkHostelMonths === 12
-                ? bulkHostelFee.trim()
-                : String(Math.round(Number(bulkHostelFee) * (12 / bulkHostelMonths)));
-          }
-        } else if (bulkHostelMode === 'disable') {
-          updated.hostelActive = false;
-          updated.hostelFee = '';
-        }
-        if (bulkDiscount.trim() !== '' && canApprove) {
-          updated.discountAmount = bulkDiscount.trim();
-        }
-        if (bulkOpeningPaid.trim() !== '') {
-          updated.openingPaid = bulkOpeningPaid.trim();
-        }
-        if (bulkInstallments >= 1) {
-          updated.installmentCount = bulkInstallments;
-          updated.installmentDueDates = defaultDueDatesForCount(
-            bulkInstallments,
-            bulkDueDates[0] || defaultDueDate,
-            bulkDueDates,
-          );
-          updated.firstDueDate = updated.installmentDueDates[0] || defaultDueDate;
-        }
-        next[id] = updated;
+    const updatedTargets: EditableRow[] = [];
+    const nextMap = { ...rowsById };
+    for (const id of targetIds) {
+      const row = nextMap[id];
+      if (!row) continue;
+      const updated: EditableRow = { ...row, dirty: true };
+      if (bulkTuition.trim() !== '') {
+        updated.tuitionFee = bulkTuition.trim();
       }
-      return next;
-    });
-    notify(
-      `Applied fee values to ${targetIds.length} student${targetIds.length === 1 ? '' : 's'}. Review and click "Save All Changes" to commit.`,
-    );
+      if (bulkBusMode === 'enable') {
+        updated.transportActive = true;
+        updated.transportMonths = bulkBusMonths;
+        if (bulkBusFee.trim() !== '') {
+          updated.transportFee = bulkBusFee.trim();
+          updated.transportAnnualFee =
+            bulkBusMonths === 12
+              ? bulkBusFee.trim()
+              : String(Math.round(Number(bulkBusFee) * (12 / bulkBusMonths)));
+        }
+      } else if (bulkBusMode === 'disable') {
+        updated.transportActive = false;
+        updated.transportFee = '';
+      }
+      if (bulkHostelMode === 'enable') {
+        updated.hostelActive = true;
+        updated.hostelMonths = bulkHostelMonths;
+        if (bulkHostelFee.trim() !== '') {
+          updated.hostelFee = bulkHostelFee.trim();
+          updated.hostelAnnualFee =
+            bulkHostelMonths === 12
+              ? bulkHostelFee.trim()
+              : String(Math.round(Number(bulkHostelFee) * (12 / bulkHostelMonths)));
+        }
+      } else if (bulkHostelMode === 'disable') {
+        updated.hostelActive = false;
+        updated.hostelFee = '';
+      }
+      if (bulkDiscount.trim() !== '' && canApprove) {
+        updated.discountAmount = bulkDiscount.trim();
+      }
+      if (bulkOpeningPaid.trim() !== '') {
+        updated.openingPaid = bulkOpeningPaid.trim();
+      }
+      if (bulkInstallments >= 1) {
+        updated.installmentCount = bulkInstallments;
+        updated.installmentDueDates = defaultDueDatesForCount(
+          bulkInstallments,
+          bulkDueDates[0] || defaultDueDate,
+          bulkDueDates,
+        );
+        updated.firstDueDate = updated.installmentDueDates[0] || defaultDueDate;
+      }
+      nextMap[id] = updated;
+      updatedTargets.push(updated);
+    }
+    setRowsById(nextMap);
+    await saveTargetRows(updatedTargets, new Set(targetIds));
   };
 
   const saveSingleRow = async (row: EditableRow) => {
@@ -689,7 +761,7 @@ export default function FeeOnboardingWorkspace({
         ]);
       }
       notify(`Saved fee structure for ${row.student.name}.`);
-      await loadDirectory();
+      await loadDirectory(new Set([row.student.id]));
     } catch (err) {
       setError(communicationError(err));
     } finally {
@@ -706,52 +778,10 @@ export default function FeeOnboardingWorkspace({
       setError('Edit at least one student or apply bulk values first.');
       return;
     }
-    setSaving(true);
-    setError('');
-    try {
-      const agreements: FeeAgreement[] = [];
-      const openingRows: ReturnType<typeof previousYearOpeningRow>[] = [];
-
-      for (const row of targets) {
-        const built = buildAgreementForRow(row, defaultDueDate);
-        if (built) agreements.push(built);
-        const oldDuePaise = toPaise(row.previousDueAmount);
-        if (!row.hasExistingPreviousDue && oldDuePaise > 0) {
-          openingRows.push(
-            previousYearOpeningRow(
-              row.student.id,
-              oldDuePaise,
-              year?.start || context.today,
-              context.today,
-            ),
-          );
-        }
-      }
-
-      if (agreements.length === 0 && openingRows.length === 0) {
-        setError('Enter valid fee amounts greater than ₹0 before saving.');
-        setSaving(false);
-        return;
-      }
-
-      for (let i = 0; i < agreements.length; i += 25) {
-        await feeApi.agreements(schoolId, context.yearId, agreements.slice(i, i + 25));
-      }
-      for (let i = 0; i < openingRows.length; i += 25) {
-        await feeApi.opening(schoolId, context.yearId, openingRows.slice(i, i + 25));
-      }
-
-      notify(
-        `Saved fee setup for ${Math.max(agreements.length, openingRows.length)} student${
-          Math.max(agreements.length, openingRows.length) === 1 ? '' : 's'
-        }.`,
-      );
-      await loadDirectory();
-    } catch (err) {
-      setError(communicationError(err));
-    } finally {
-      setSaving(false);
-    }
+    await saveTargetRows(
+      targets,
+      new Set(targets.map((r) => r.student.id)),
+    );
   };
 
   const classNameFor = (cid?: string) =>
@@ -1070,9 +1100,12 @@ export default function FeeOnboardingWorkspace({
               <button
                 type="button"
                 className="fee-setup-fill-btn"
-                onClick={applyBulkToTargets}
+                disabled={saving}
+                onClick={() => void applyBulkToTargets()}
               >
-                Fill Selected ({selectedIds.length} Students)
+                {saving
+                  ? 'Saving…'
+                  : `Fill & Save (${selectedIds.length} Student${selectedIds.length === 1 ? '' : 's'})`}
               </button>
             </div>
           </div>
@@ -1196,6 +1229,11 @@ export default function FeeOnboardingWorkspace({
                           <th scope="row">
                             <strong>{row.student.name}</strong>
                             <small>
+                              {row.student.guardianName && (
+                                <span style={{ display: 'block', color: 'var(--text, #334155)', fontWeight: 500 }}>
+                                  S/o {row.student.guardianName}
+                                </span>
+                              )}
                               <span>Adm {row.student.code}</span>
                               <span style={{ display: 'block', color: 'var(--muted, #64748b)' }}>
                                 {classNameFor(row.student.enrollment?.classId)}{' '}

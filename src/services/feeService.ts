@@ -41,12 +41,16 @@ const summary = z.object({
   overdue: z.number(),
   pending: z.number(),
   collected: z.number(),
+  paymentsCollected: z.number().optional(),
+  openingCollected: z.number().optional(),
+  salaryExpenses: z.number().optional(),
   concessions: z.number(),
   count: z.number(),
 });
 const row = z.object({
   id,
   name: z.string(),
+  guardianName: z.string().optional(),
   code: z.string(),
   enrollment: z.object({ classId: id, sectionId: id.optional(), status: z.string() }).optional(),
   configured: z.boolean(),
@@ -125,6 +129,8 @@ export type FeeFilters = {
   search?: string;
   status?: string;
   page?: number;
+  period?: 'year' | 'cycle';
+  month?: string;
 };
 export type FeeAgreement = {
   studentId: string;
@@ -395,13 +401,7 @@ export function rebalanceInstallments(
   }
 
   if (remainingToDistribute > 0) {
-    const lastDue = baseRows[baseRows.length - 1]?.dueDate || fallbackDueDate;
-    const nextDate = makeInstallments(remainingToDistribute, 2, lastDue, 1)[1]?.dueDate || lastDue;
-    baseRows.push({
-      id: `installment-${baseRows.length + 1}`,
-      amount: remainingToDistribute,
-      dueDate: nextDate,
-    });
+    baseRows[baseRows.length - 1].amount += remainingToDistribute;
   }
   return baseRows;
 }

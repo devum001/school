@@ -305,32 +305,38 @@ function FeeWorkspace({
       return next;
     });
 
-  const [salaryExpenses, setSalaryExpenses] = useState(0);
+  const [hrSalaryExpenses, setHrSalaryExpenses] = useState(0);
+  const overviewLoad = useCallback(
+    (signal: AbortSignal) =>
+      feeApi.directory(
+        schoolId,
+        { yearId: context.yearId, period, month: period === 'cycle' ? month : undefined },
+        signal,
+      ),
+    [schoolId, context.yearId, period, month],
+  );
+  const overviewState = useRemote(overviewLoad);
+  const overviewData = overviewState.data;
+  const salaryExpenses = overviewData?.summary.salaryExpenses ?? hrSalaryExpenses;
+
   useEffect(() => {
-    if (!payroll) return;
+    if (!payroll || overviewData?.summary.salaryExpenses !== undefined) return;
     const ctrl = new AbortController();
     liveHrAdapter(schoolId)
       .load(month, false, ctrl.signal)
       .then((hr) => {
         const total = hr.payments.reduce((s, p) => s + p.amount, 0);
-        setSalaryExpenses(total);
+        setHrSalaryExpenses(total);
       })
       .catch(() => {
-        setSalaryExpenses(0);
+        setHrSalaryExpenses(0);
       });
     return () => ctrl.abort();
-  }, [schoolId, payroll, month]);
+  }, [schoolId, payroll, month, overviewData?.summary.salaryExpenses]);
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(search), 300);
     return () => clearTimeout(timer);
   }, [search]);
-  const overviewLoad = useCallback(
-    (signal: AbortSignal) =>
-      feeApi.directory(schoolId, { yearId: context.yearId }, signal),
-    [schoolId, context.yearId],
-  );
-  const overviewState = useRemote(overviewLoad);
-  const overviewData = overviewState.data;
 
   const load = useCallback(
     (signal: AbortSignal) =>
@@ -481,14 +487,22 @@ function FeeWorkspace({
                 <StatCard
                   label="Student Fee Collections"
                   value={money(overviewData.summary.collected)}
-                  detail="Recorded student fee collections"
+                  detail={
+                    (overviewData.summary.openingCollected ?? 0) > 0
+                      ? `Receipts ${money(overviewData.summary.paymentsCollected ?? 0)} + Opening paid ${money(overviewData.summary.openingCollected ?? 0)}`
+                      : 'Recorded student fee collections'
+                  }
                   icon={<AppIcon name="receipt" size={48} />}
                   tone="green"
                 />
                 <StatCard
                   label="Salary Expenses"
                   value={money(salaryExpenses)}
-                  detail="Recorded salary payments"
+                  detail={
+                    period === 'year'
+                      ? 'Paid salaries this academic year'
+                      : 'Paid salaries in selected month'
+                  }
                   icon={<AppIcon name="wallet" size={48} />}
                   tone="amber"
                 />

@@ -694,6 +694,29 @@
   box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.15);
 }
 
+@media (max-width: 1180px) {
+  .fee-student-panel .panel-heading {
+    flex-wrap: wrap !important;
+    align-items: stretch;
+  }
+  .fee-student-panel .panel-heading > div:first-child {
+    max-width: none;
+  }
+  .fee-student-header-filters {
+    flex-wrap: wrap !important;
+    margin-left: 0;
+    width: 100%;
+  }
+  .fee-student-header-filters .fee-header-search,
+  .fee-student-header-filters .fee-filter-class,
+  .fee-student-header-filters .fee-filter-section,
+  .fee-student-header-filters .fee-filter-status {
+    flex: 1 1 150px !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+}
+
 /* Clean Fee Collection Dialog */
 .fee-due-pill-banner {
   display: flex;

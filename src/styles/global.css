@@ -63,12 +63,14 @@ html {
   margin: 0;
   max-width: 100%;
   overflow-x: hidden;
+  overflow-x: clip;
   background-color: var(--school-header, #19494d);
 }
 body {
   margin: 0;
   max-width: 100%;
   overflow-x: hidden;
+  overflow-x: clip;
   background-color: var(--surface-canvas, #e9eeee);
 }
 button,
@@ -245,6 +247,7 @@ hr {
   width: 100%;
   max-width: 100%;
   overflow-x: hidden;
+  overflow-x: clip;
 }
 .sidebar {
   width: 242px;

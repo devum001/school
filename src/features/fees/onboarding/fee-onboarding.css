@@ -883,3 +883,30 @@
   border-color: #059669;
   box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.15);
 }
+
+@media (max-width: 1180px) {
+  .fee-register-panel .panel-heading {
+    flex-wrap: wrap !important;
+    align-items: stretch;
+  }
+  .fee-register-panel .panel-heading > div:first-child {
+    max-width: none;
+  }
+  .fee-setup-header-actions {
+    flex-wrap: wrap !important;
+    margin-left: 0;
+    width: 100%;
+  }
+  .fee-setup-header-filters {
+    flex-wrap: wrap !important;
+    width: 100%;
+  }
+  .fee-setup-header-filters .fee-header-search,
+  .fee-setup-header-filters .fee-filter-class,
+  .fee-setup-header-filters .fee-filter-section,
+  .fee-setup-header-filters .fee-filter-status {
+    flex: 1 1 150px !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+}

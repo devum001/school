@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { getStickyViewportTop } from '../../lib/stickyHeaderOffset';
 
 export interface FloatingStickyTableHeaderProps {
   tableWrapRef: RefObject<HTMLElement | null>;
@@ -71,16 +72,21 @@ export function FloatingStickyTableHeader({
     const checkSticky = () => {
       const wrapRect = wrap.getBoundingClientRect();
       const theadRect = thead.getBoundingClientRect();
-      const shouldStick = theadRect.top <= 0 && wrapRect.bottom > 60;
+      const stickyTop = getStickyViewportTop();
+      const shouldStick = theadRect.top <= stickyTop && wrapRect.bottom > stickyTop + 60;
 
       if (shouldStick !== isStickyRef.current) {
         if (shouldStick) {
           measureLayout();
         }
         setIsSticky(shouldStick);
-      } else if (shouldStick && outerRef.current) {
-        outerRef.current.style.left = `${wrapRect.left}px`;
-        outerRef.current.style.width = `${wrapRect.width}px`;
+      }
+      if (outerRef.current) {
+        outerRef.current.style.top = `${stickyTop}px`;
+        if (shouldStick) {
+          outerRef.current.style.left = `${wrapRect.left}px`;
+          outerRef.current.style.width = `${wrapRect.width}px`;
+        }
       }
       ticking = false;
     };
@@ -92,13 +98,31 @@ export function FloatingStickyTableHeader({
       }
     };
 
-    window.addEventListener('scroll', onWindowScroll, { passive: true });
-    window.addEventListener('resize', measureLayout, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onWindowScroll);
-      window.removeEventListener('resize', measureLayout);
+    const onResize = () => {
+      measureLayout();
+      checkSticky();
     };
-  }, [measureLayout, tableWrapRef, theadRef]);
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => {
+        if (isStickyRef.current) {
+          measureLayout();
+          syncTransform();
+        }
+      });
+      ro.observe(wrap);
+    }
+
+    checkSticky();
+    window.addEventListener('scroll', onWindowScroll, { passive: true, capture: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onWindowScroll, { capture: true });
+      window.removeEventListener('resize', onResize);
+      if (ro) ro.disconnect();
+    };
+  }, [measureLayout, syncTransform, tableWrapRef, theadRef]);
 
   useEffect(() => {
     const wrap = tableWrapRef.current;
@@ -153,10 +177,10 @@ export function FloatingStickyTableHeader({
       onTouchEnd={onHeaderTouchEnd}
       style={{
         position: 'fixed',
-        top: 0,
+        top: getStickyViewportTop(),
         left: layout.left,
         width: layout.width,
-        zIndex: 40,
+        zIndex: 49,
         overflow: 'hidden',
         pointerEvents: 'auto',
       }}

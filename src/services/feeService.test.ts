@@ -109,6 +109,22 @@ it('rebalances unpaid installments while locking already-paid installments when 
   ]);
 });
 
+it('keeps One Time (1 installment) as 1 installment even when installment-1 already has openingPaid', () => {
+  const existing = [
+    { id: 'installment-1', amount: 2000000, dueDate: '2026-12-06', paid: 0, openingPaid: 1000000 },
+    { id: 'installment-2', amount: 500000, dueDate: '2027-03-06', paid: 0, openingPaid: 0 },
+  ];
+  const rebalanced = rebalanceInstallments(
+    2500000,
+    [{ id: 'installment-1', amount: 2500000, dueDate: '2026-12-06' }],
+    existing,
+    '2026-12-06',
+  );
+  expect(rebalanced).toEqual([
+    { id: 'installment-1', amount: 2500000, dueDate: '2026-12-06' },
+  ]);
+});
+
 it('builds a complete fee agreement with tuition, bus, hostel, and concession from FeePlanDraft', () => {
   const draft = {
     ...feePlanDraft(undefined, '2026-04-01'),
