@@ -171,7 +171,7 @@ export function HrWorkspace({
       ? can('attendance.self')
       : tab === 'salary'
         ? can('payroll.view')
-        : tab === 'leave'
+        : tab === 'leave' || tab === 'ars'
           ? can('attendance.manage') ||
             can('leave.approve') ||
             can('leave.reject') ||
@@ -206,6 +206,7 @@ export function HrWorkspace({
       ? [
           { id: 'attendance', label: 'Attendance' },
           { id: 'leave', label: 'Leave' },
+          { id: 'ars', label: 'ARS' },
         ]
       : []),
     ...(can('attendance.self') ? [{ id: 'self', label: 'My attendance & salary' }] : []),
@@ -218,7 +219,9 @@ export function HrWorkspace({
         ? 'Loading staff attendance…'
         : tab === 'leave'
           ? 'Loading leave requests…'
-          : 'Loading salary expenses…';
+          : tab === 'ars'
+            ? 'Loading attendance requests (ARS)…'
+            : 'Loading salary expenses…';
   const targetKey = `${month}:${self}`;
   const isReady = Boolean(state.data && state.data.key === targetKey);
   const fallbackWorkspace = useMemo<Workspace>(
@@ -792,7 +795,9 @@ function HrContent({
             : tab === 'salary' ? 'Review monthly salary breakdown and payments.'
               : tab === 'attendance'
                 ? 'Punches update attendance automatically. Review correction requests and choose any salary impact.'
-                : 'Review requests and decide whether approved leave is paid or unpaid.'
+                : tab === 'ars'
+                  ? 'Review staff attendance correction (ARS) and missed punch-out requests.'
+                  : 'Review requests and decide whether approved leave is paid or unpaid.'
         }
         title={
           tab === 'leaves'
@@ -811,7 +816,9 @@ function HrContent({
               ? 'Staff attendance'
               : tab === 'leave'
                 ? 'Leave requests'
-                : 'Salary Expenses'
+                : tab === 'ars'
+                  ? 'Attendance requests (ARS)'
+                  : 'Salary Expenses'
         }
         action={
           tab === 'leaves' ? (
@@ -1059,13 +1066,13 @@ function HrContent({
                   Pay All Pending ({pendingStaffList.length})
                 </button>
               )}
-              {tab === 'leave' && (
+              {(tab === 'leave' || tab === 'ars') && (
                 <label className="field hr-inline-filter">
                   <span>Month</span>
                   <PickerInput
                     type="month"
                     required
-                    aria-label="Leave month"
+                    aria-label={tab === 'ars' ? 'ARS month' : 'Leave month'}
                     value={month}
                     onChange={(e) => {
                       if (e.target.value) changeMonth(e.target.value);
@@ -1456,6 +1463,20 @@ function HrContent({
             calendar={(staff) => setAction({ kind: 'calendar', staff })}
             filter={attendanceStatusFilter}
             onFilterChange={setAttendanceStatusFilter}
+          />
+        )}
+        {tab === 'ars' && (
+          <AttendanceRequests
+            requests={(data.attendanceRequests ?? []).filter((r) =>
+              staff.some((p) => p.id === r.staffId),
+            )}
+            staff={data.staff}
+            self={false}
+            canReview={can('attendance.manage')}
+            hideHeading
+            adapter={adapter}
+            saved={reload}
+            today={data.today}
           />
         )}
         {tab === 'self' && selfView === 'requests' && liveSchoolId && (

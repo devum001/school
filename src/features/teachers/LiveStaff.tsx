@@ -34,6 +34,7 @@ const STAFF_NAV_ICONS: Record<string, IconName> = {
   import: 'upload',
   attendance: 'attendance',
   leave: 'document',
+  ars: 'attendance',
   salary: 'wallet',
   self: 'staff',
   assignments: 'document',
@@ -71,7 +72,10 @@ export default function LiveStaff({
   const items = [
     { id: 'directory', label: teachersOnly ? 'Teachers' : 'All Staff' },
     ...(!teachersOnly && access.permissions.includes('attendance.manage')
-      ? [{ id: 'leave', label: 'Leave' }]
+      ? [
+          { id: 'leave', label: 'Leave' },
+          { id: 'ars', label: 'ARS' },
+        ]
       : []),
     ...(!teachersOnly && access.permissions.includes('assignments.view')
       ? [{ id: 'assignments', label: 'Staff assignments' }]
@@ -121,7 +125,7 @@ export default function LiveStaff({
           label={teachersOnly ? 'Teacher features' : 'Staff & HR'}
         />
       )}
-      {['attendance', 'leave', 'salary', 'self'].includes(section) ? (
+      {['attendance', 'leave', 'ars', 'salary', 'self'].includes(section) ? (
         <LiveHrWorkspace
           key={section}
           section={section}

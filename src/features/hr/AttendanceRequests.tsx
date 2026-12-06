@@ -13,6 +13,7 @@ export default function AttendanceRequests({
   requests,
   staff = [],
   self,
+  canReview = true,
   adapter,
   saved,
   hideHeading = false,
@@ -20,6 +21,7 @@ export default function AttendanceRequests({
   requests: AttendanceRequest[];
   staff?: HrStaff[];
   self: boolean;
+  canReview?: boolean;
   adapter: HrAdapter;
   saved: () => void;
   today?: string;
@@ -67,7 +69,9 @@ export default function AttendanceRequests({
           </p>
           <span className="hr-empty-desc">
             {tab === 'pending'
-              ? 'Select any half-day or marked date in your attendance calendar to request a punch adjustment.'
+              ? self
+                ? 'Select any half-day or marked date in your attendance calendar to request a punch adjustment.'
+                : 'No pending attendance regularization requests from staff for this month.'
               : 'Decided attendance requests will appear here.'}
           </span>
         </div>
@@ -112,7 +116,7 @@ export default function AttendanceRequests({
                     </Badge>
                   </td>
                   <td data-label="Decision">
-                    {!self && r.status === 'pending' ? (
+                    {!self && canReview && r.status === 'pending' ? (
                       <Button variant="secondary" onClick={() => setReview(r)}>
                         Review request
                       </Button>
