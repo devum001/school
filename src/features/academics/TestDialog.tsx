@@ -8,7 +8,7 @@ import { repository } from '../../lib/repository';
 import { examSections } from '../../lib/academicSheets';
 import { examClasses, examIncludes } from '../../lib/testScope';
 import ClassName from '../../components/shared/ClassName';
-import { orderedClasses, sectionLabel } from '../../lib/schoolLabels';
+import { orderedClasses, orderedSections, sectionLabel } from '../../lib/schoolLabels';
 import type { Examination } from '../../types/domain';
 import { useDraftGuard } from './useDraftGuard';
 import { testKinds } from '../../lib/academics';
@@ -292,8 +292,10 @@ export default function TestDialog({
                 .map((schoolClass) => {
                   const selected = selectedClasses.includes(schoolClass.id);
                   const availableSubjects = testSubjectChoices(state, exam, schoolClass.id);
-                  const choices = state.sections.filter(
-                    (s) => s.schoolId === state.school.id && s.classId === schoolClass.id,
+                  const choices = orderedSections(
+                    state.sections.filter(
+                      (s) => s.schoolId === state.school.id && s.classId === schoolClass.id,
+                    ),
                   );
                   return (
                     <div

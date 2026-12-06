@@ -10,6 +10,7 @@ import { staffDirectory, staffLabel } from '../../lib/staffStructure';
 import { defaultStaffPayroll } from '../../lib/settings';
 import { recipientLabel } from '../../lib/communicationRecipients';
 import { repository } from '../../lib/repository';
+import { orderedClasses, orderedSections } from '../../lib/schoolLabels';
 import { useDraftGuard } from '../academics/useDraftGuard';
 import type {
   CommunicationEvent,
@@ -173,9 +174,8 @@ export default function SendNotice({
         {draft.audience.kind === 'Class' && (
           <fieldset className="communication-checks">
             <legend>Choose classes</legend>
-            {state.classes
-              .filter((c) => c.schoolId === state.school.id)
-              .map((c) => (
+            {orderedClasses(state.classes.filter((c) => c.schoolId === state.school.id)).map(
+              (c) => (
                 <label key={c.id}>
                   <input
                     type="checkbox"
@@ -184,24 +184,26 @@ export default function SendNotice({
                   />
                   {c.name}
                 </label>
-              ))}
+              ),
+            )}
           </fieldset>
         )}
         {draft.audience.kind === 'Section' && (
           <fieldset className="communication-checks">
             <legend>Choose sections</legend>
-            {state.sections
-              .filter((s) => s.schoolId === state.school.id)
-              .map((s) => (
-                <label key={s.id}>
-                  <input
-                    type="checkbox"
-                    checked={draft.audience.sectionIds.includes(s.id)}
-                    onChange={(e) => toggleAudienceId('sectionIds', s.id, e.target.checked)}
-                  />
-                  {state.classes.find((c) => c.id === s.classId)?.name} · {s.name}
-                </label>
-              ))}
+            {orderedSections(
+              state.sections.filter((s) => s.schoolId === state.school.id),
+              state.classes.filter((c) => c.schoolId === state.school.id),
+            ).map((s) => (
+              <label key={s.id}>
+                <input
+                  type="checkbox"
+                  checked={draft.audience.sectionIds.includes(s.id)}
+                  onChange={(e) => toggleAudienceId('sectionIds', s.id, e.target.checked)}
+                />
+                {state.classes.find((c) => c.id === s.classId)?.name} · {s.name}
+              </label>
+            ))}
           </fieldset>
         )}
         {draft.audience.kind === 'Selected Students' && (

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { apiService, ApiError } from './apiService';
 import { examinationSchema, examResultSchema } from '../lib/academics';
+import { orderedClasses, orderedSections } from '../lib/schoolLabels';
 const id = z.string(),
   tenant = { schoolId: id };
 const person = { id, ...tenant, name: z.string(), status: z.enum(['active', 'inactive']) };
@@ -172,6 +173,8 @@ export async function loadLearning(
     ].some((row) => row.schoolId !== schoolId)
   )
     throw new ApiError(0, 'INVALID_RESPONSE', 'Wrong school response.');
+  value.state.classes = orderedClasses(value.state.classes);
+  value.state.sections = orderedSections(value.state.sections, value.state.classes);
   value.state.school.timezone = value.timezone;
   return value;
 }

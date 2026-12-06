@@ -3,7 +3,7 @@ import { repository } from '../../lib/repository';
 import { compareRolls } from '../../lib/studentIdentifiers';
 import StudentRosterTable from '../students/StudentRosterTable';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { useSchool } from '../../app/useSchool';
 import { AppIcon, Button, EmptyState, Panel, SearchInput } from '../../components/ui/Primitives';
@@ -11,18 +11,22 @@ import { roster } from '../../lib/selectors';
 import StudentImportDialog from './StudentImportDialog';
 import StudentDialog from '../students/StudentDialog';
 import { downloadClassStudentTemplate } from '../../lib/studentTemplate';
-import { sectionLabel } from '../../lib/schoolLabels';
+import { orderedClasses, orderedSections, sectionLabel } from '../../lib/schoolLabels';
 
 export default function ClassStudents({ classId }: { classId: string }) {
   const state = useSchool();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const schoolClass = state.classes.find((item) => item.id === classId);
-  const sections = state.sections.filter(
-    (item) => item.schoolId === state.school.id && item.classId === classId,
+  const classes = orderedClasses(state.classes);
+  const schoolClass = classes.find((item) => item.id === classId);
+  const sections = orderedSections(
+    state.sections.filter(
+      (item) => item.schoolId === state.school.id && item.classId === classId,
+    ),
   );
   const section =
     params.get('studentSection') === 'none'
@@ -93,7 +97,7 @@ export default function ClassStudents({ classId }: { classId: string }) {
               value={classId}
               onChange={(event) => update('classId', event.target.value)}
             >
-              {state.classes.map((item) => (
+              {classes.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
                 </option>
@@ -124,6 +128,11 @@ export default function ClassStudents({ classId }: { classId: string }) {
         </div>
         {filtered.length ? (
           <StudentRosterTable
+            studentHref={(id) =>
+              `/students/${id}?${new URLSearchParams({
+                returnTo: `${location.pathname}${location.search}`,
+              }).toString()}`
+            }
             rows={filtered.map(({ student, enrollment, sectionName, className }) => ({
               id: enrollment.id,
               studentId: student.id,

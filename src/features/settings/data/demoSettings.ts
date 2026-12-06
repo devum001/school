@@ -1,6 +1,6 @@
 import { repository } from '../../../lib/repository';
 import { roster } from '../../../lib/selectors';
-import { orderedClasses } from '../../../lib/schoolLabels';
+import { orderedClasses, orderedSections } from '../../../lib/schoolLabels';
 import { classSubjects } from '../../../lib/classSubjects';
 import { schoolProfileSchema } from '../../../lib/settings';
 import type { ClassSettingsSource, ProfileSource } from './contracts';
@@ -22,9 +22,13 @@ export const demoClassSource: ClassSettingsSource = {
   },
   async load() {
     const state = repository.getSnapshot();
+    const ordered = orderedClasses(state.classes.filter((c) => c.schoolId === state.school.id));
     return {
-      classes: orderedClasses(state.classes.filter((c) => c.schoolId === state.school.id)),
-      sections: state.sections.filter((s) => s.schoolId === state.school.id),
+      classes: ordered,
+      sections: orderedSections(
+        state.sections.filter((s) => s.schoolId === state.school.id),
+        ordered,
+      ),
       teachers: state.teachers.filter((t) => t.schoolId === state.school.id),
       counts: roster(state, true).map((r) => ({
         classId: r.enrollment.classId,

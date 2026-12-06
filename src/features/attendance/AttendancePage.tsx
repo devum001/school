@@ -26,6 +26,8 @@ import {
   StatCard,
 } from '../../components/ui/Primitives';
 import { ClassFilters } from '../../components/shared/ClassFilters';
+import { orderedClasses, orderedSections } from '../../lib/schoolLabels';
+import { loadClassFilter, saveClassFilter } from '../../lib/filterPersistence';
 import { attendanceSummary, roster, statusFor } from '../../lib/selectors';
 import { STATUS_LABELS, displayDate } from '../../lib/config';
 import { useSchoolFeature } from '../../app/schoolFeatureContext';
@@ -71,13 +73,20 @@ function AttendanceRegister() {
         : isTeacher && registerParam === 'self'
           ? 'self'
           : 'student';
-  const requested = params.get('class');
-  const classId = state.classes.some((c) => c.id === requested)
+  const orderedClassList = orderedClasses(state.classes);
+  const persisted = loadClassFilter('attendance', state.school.id, state.academicYear.id);
+  const requested = params.has('class') ? params.get('class') : persisted?.classId;
+  const classId = orderedClassList.some((c) => c.id === requested)
     ? requested!
-    : (state.classes[0]?.id ?? '');
-  const sections = state.sections.filter((s) => s.classId === classId);
-  const sectionId = sections.some((s) => s.id === params.get('section'))
-    ? params.get('section')!
+    : (orderedClassList[0]?.id ?? '');
+  const sections = orderedSections(state.sections.filter((s) => s.classId === classId));
+  const requestedSection = params.has('section')
+    ? params.get('section')
+    : params.has('class')
+      ? undefined
+      : persisted?.sectionId;
+  const sectionId = sections.some((s) => s.id === requestedSection)
+    ? requestedSection!
     : (sections[0]?.id ?? '');
   const [openedDate] = useState(today);
   const requestedDate = params.get('date') ?? openedDate;
@@ -372,11 +381,32 @@ function AttendanceRegister() {
     return () => window.removeEventListener('beforeunload', handle);
   }, [dirty]);
   const update = (key: string, value: string) => {
+    if (key === 'class') {
+      const nextSections = orderedSections(state.sections.filter((s) => s.classId === value));
+      saveClassFilter('attendance', state.school.id, state.academicYear.id, {
+        classId: value,
+        sectionId: nextSections[0]?.id ?? '',
+      });
+    } else if (key === 'section') {
+      saveClassFilter('attendance', state.school.id, state.academicYear.id, {
+        classId,
+        sectionId: value,
+      });
+    }
     const next = new URLSearchParams(params);
     next.set(key, value);
     if (key === 'class') next.delete('section');
+    else if (key === 'section' && classId && !next.has('class')) next.set('class', classId);
     setParams(next, { flushSync: true });
   };
+  const studentProfileParams = new URLSearchParams({
+    ...(feature ? { year: state.academicYear.id } : {}),
+    returnTo: `/attendance?${new URLSearchParams({
+      date,
+      ...(classId ? { class: classId } : {}),
+      ...(sectionId ? { section: sectionId } : {}),
+    }).toString()}`,
+  }).toString();
   const save = async () => {
     if (saving || isDateLocked) {
       if (isDateLocked) {
@@ -799,7 +829,7 @@ function AttendanceRegister() {
                           <tr key={r.enrollment.id}>
                             <td className="td-roll mono">{r.enrollment.rollNumber}</td>
                             <td className="td-student">
-                              <StudentRecordLink className="person" to={`/students/${r.student.id}`}>
+                              <StudentRecordLink className="person" to={`/students/${r.student.id}?${studentProfileParams}`}>
                                 <Avatar name={r.student.name} />
                                 <strong>{r.student.name}</strong>
                               </StudentRecordLink>
@@ -896,7 +926,7 @@ function AttendanceRegister() {
                           <div className="card-student-meta">
                             <StudentRecordLink
                               className="card-student-name"
-                              to={`/students/${r.student.id}`}
+                              to={`/students/${r.student.id}?${studentProfileParams}`}
                               onClick={(e) => e.stopPropagation()}
                             >
                               {r.student.name}

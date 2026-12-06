@@ -1,7 +1,7 @@
 import type { StudentField, StudentFieldErrors } from './studentFormValidation';
 import './student-fields.css';
 import { PickerInput } from '../../components/ui/Primitives';
-import { orderedClasses, sectionLabel } from '../../lib/schoolLabels';
+import { orderedClasses, orderedSections, sectionLabel } from '../../lib/schoolLabels';
 import { autoCapitalizeName } from '../../lib/displayFormat';
 import type { StudentInput } from '../../lib/management';
 import type { SchoolClass, Section } from '../../types/domain';
@@ -109,7 +109,8 @@ export default function StudentFields({
             {...attrs('classId')}
             value={draft.classId}
             onChange={(e) => {
-              const sectionId = sections.find((s) => s.classId === e.target.value)?.id ?? '';
+              const sectionId =
+                orderedSections(sections.filter((s) => s.classId === e.target.value))[0]?.id ?? '';
               setDraft({
                 ...draft,
                 classId: e.target.value,
@@ -141,13 +142,11 @@ export default function StudentFields({
             {!sections.some((s) => s.classId === draft.classId) && (
               <option value="">No section — whole class</option>
             )}
-            {sections
-              .filter((s) => s.classId === draft.classId)
-              .map((s) => (
-                <option key={s.id} value={s.id}>
-                  {sectionLabel(s.name)}
-                </option>
-              ))}
+            {orderedSections(sections.filter((s) => s.classId === draft.classId)).map((s) => (
+              <option key={s.id} value={s.id}>
+                {sectionLabel(s.name)}
+              </option>
+            ))}
           </select>
           {message('sectionId')}
         </label>

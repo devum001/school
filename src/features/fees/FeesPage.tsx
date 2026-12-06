@@ -20,6 +20,7 @@ import {
   AppIcon,
 } from '../../components/ui/Primitives';
 import { ClassFilters } from '../../components/shared/ClassFilters';
+import { loadClassFilter, saveClassFilter } from '../../lib/filterPersistence';
 import { feeSummary, roster } from '../../lib/selectors';
 import { displayDate, money, shortMoney } from '../../lib/config';
 import { downloadCsv } from '../../lib/download';
@@ -27,15 +28,26 @@ import PaymentDialog from './PaymentDialog';
 import StudentReceiptsDialog from './StudentReceiptsDialog';
 export default function FeesPage({ embedded = false }: { embedded?: boolean }) {
   const state = useSchool();
-  const [urlParams] = useSearchParams();
+  const [urlParams, setUrlParams] = useSearchParams();
+  const persisted = loadClassFilter('demo-fees', state.school.id, state.academicYear.id);
+  const initialClass = urlParams.has('class')
+    ? (urlParams.get('class') ?? '')
+    : (persisted?.classId ?? '');
+  const validClass = state.classes.some((c) => c.id === initialClass) ? initialClass : '';
   const [query, setQuery] = useState('');
-  const [classId, setClass] = useState('');
+  const [classId, setClass] = useState(validClass);
   const [status, setStatus] = useState('');
   const [selected, setSelected] = useState('');
   const [viewingPlan, setViewingPlan] = useState('');
   const [viewingReceipts, setViewingReceipts] = useState('');
   const [page, setPage] = useState(1);
   const [tab, setTab] = useState(urlParams.get('feesView') === 'history' ? 'history' : 'balances');
+  const currentFeesReturn = (() => {
+    const rp = new URLSearchParams(urlParams);
+    if (classId) rp.set('class', classId);
+    else rp.delete('class');
+    return rp.toString() ? `/fees?${rp.toString()}` : '/fees';
+  })();
   const total = feeSummary(state);
   const rows = roster(state, true)
     .map((r) => ({ ...r, fees: feeProgress(state, r.enrollment.id) }))
@@ -129,6 +141,19 @@ export default function FeesPage({ embedded = false }: { embedded?: boolean }) {
             classId={classId}
             onClassChange={(v) => {
               setClass(v);
+              saveClassFilter('demo-fees', state.school.id, state.academicYear.id, {
+                classId: v,
+                sectionId: '',
+              });
+              setUrlParams(
+                (previous) => {
+                  const next = new URLSearchParams(previous);
+                  if (v) next.set('class', v);
+                  else next.delete('class');
+                  return next;
+                },
+                { replace: true },
+              );
               setPage(1);
             }}
           />
@@ -165,7 +190,10 @@ export default function FeesPage({ embedded = false }: { embedded?: boolean }) {
                   {rows.slice((current - 1) * 10, current * 10).map((r) => (
                     <tr key={r.enrollment.id}>
                       <td>
-                        <Link className="person" to={`/students/${r.student.id}?tab=fees`}>
+                        <Link
+                          className="person"
+                          to={`/students/${r.student.id}?${new URLSearchParams({ tab: 'fees', returnTo: currentFeesReturn })}`}
+                        >
                           <Avatar name={r.student.name} />
                           <span>
                             <strong>{r.student.name}</strong>

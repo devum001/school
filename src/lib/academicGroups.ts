@@ -1,14 +1,14 @@
 import type { DemoState, Examination } from '../types/domain';
 import { examClasses, examIncludes } from './testScope';
-import { sectionLabel } from './schoolLabels';
+import { orderedSections, sectionLabel } from './schoolLabels';
 
 /** A marks sheet is scoped by class AND section; no synthetic sections are persisted. */
 export function examGroups(state: DemoState, exam: Examination, classId?: string) {
   return examClasses(state, exam)
     .filter((c) => !classId || c.id === classId)
     .flatMap((c) => {
-      const sections = state.sections.filter(
-        (s) => s.schoolId === state.school.id && s.classId === c.id,
+      const sections = orderedSections(
+        state.sections.filter((s) => s.schoolId === state.school.id && s.classId === c.id),
       );
       const groups = sections
         .filter((s) => examIncludes(exam, c.id, s.id))

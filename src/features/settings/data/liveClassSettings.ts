@@ -4,7 +4,7 @@ import { onboardingApi, type StructureRow } from '../../../services/onboardingSe
 import { productApi } from '../../../services/productService';
 import type { SchoolAccess } from '../../../services/schoolAccessService';
 import { scoped } from '../../../services/schoolSetupService';
-import { orderedClasses } from '../../../lib/schoolLabels';
+import { orderedClasses, orderedSections } from '../../../lib/schoolLabels';
 import { boardSubjectCatalogForClass, detectClassStream } from '../../../lib/classSubjects';
 import type { ClassSettingsSource } from './contracts';
 const defaultsSchema = z.object({
@@ -53,10 +53,14 @@ export function liveClassSource(access: SchoolAccess, yearId: string): ClassSett
           after = page.nextCursor ?? undefined;
         } while (after);
       }
+      const ordered = orderedClasses(snapshot.classes.filter((c) => c.status === 'active'));
       return {
-        classes: orderedClasses(snapshot.classes.filter((c) => c.status === 'active')),
-        sections: snapshot.children.filter(
-          (c) => c.status === 'active' || counts.some((n) => n.sectionId === c.id && n.count > 0),
+        classes: ordered,
+        sections: orderedSections(
+          snapshot.children.filter(
+            (c) => c.status === 'active' || counts.some((n) => n.sectionId === c.id && n.count > 0),
+          ),
+          ordered,
         ),
         teachers,
         counts,

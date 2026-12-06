@@ -12,7 +12,8 @@ import {
 import { communicationError } from '../../../lib/communication';
 import { money } from '../../../lib/config';
 import { previousYearOpeningRow } from '../../../lib/feePlanDraft';
-import { orderedClasses, sectionLabel } from '../../../lib/schoolLabels';
+import { orderedClasses, orderedSections, sectionLabel } from '../../../lib/schoolLabels';
+import { loadClassFilter, saveClassFilter } from '../../../lib/filterPersistence';
 import {
   feeApi,
   makeInstallments,
@@ -490,8 +491,17 @@ export default function FeeOnboardingWorkspace({
     [context.classes, schoolId],
   );
 
-  const [classId, setClassId] = useState('');
-  const [sectionId, setSectionId] = useState('');
+  const persisted = loadClassFilter('fee-onboarding', schoolId, context.yearId);
+  const validClass = context.classes.some((c) => c.id === persisted?.classId)
+    ? (persisted?.classId ?? '')
+    : '';
+  const validSection = context.sections.some(
+    (s) => (!validClass || s.classId === validClass) && s.id === persisted?.sectionId,
+  )
+    ? (persisted?.sectionId ?? '')
+    : '';
+  const [classId, setClassId] = useState(validClass);
+  const [sectionId, setSectionId] = useState(validSection);
   const [statusFilter, setStatusFilter] = useState<
     'all' | 'unconfigured' | 'configured' | 'bus' | 'hostel'
   >('all');
@@ -776,8 +786,13 @@ export default function FeeOnboardingWorkspace({
                   aria-label="Class"
                   value={classId}
                   onChange={(e) => {
-                    setClassId(e.target.value);
+                    const nextClass = e.target.value;
+                    setClassId(nextClass);
                     setSectionId('');
+                    saveClassFilter('fee-onboarding', schoolId, context.yearId, {
+                      classId: nextClass,
+                      sectionId: '',
+                    });
                     setPage(1);
                   }}
                 >
@@ -796,18 +811,27 @@ export default function FeeOnboardingWorkspace({
                   aria-label="Section"
                   value={sectionId}
                   onChange={(e) => {
-                    setSectionId(e.target.value);
+                    const nextSection = e.target.value;
+                    setSectionId(nextSection);
+                    saveClassFilter('fee-onboarding', schoolId, context.yearId, {
+                      classId,
+                      sectionId: nextSection,
+                    });
                     setPage(1);
                   }}
                 >
                   <option value="">All sections</option>
-                  {context.sections
-                    .filter((s) => !classId || s.classId === classId)
-                    .map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {sectionLabel(s.name)}
-                      </option>
-                    ))}
+                  {orderedSections(
+                    context.sections.filter((s) => !classId || s.classId === classId),
+                    sortedClasses,
+                  ).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {!classId
+                        ? `${sortedClasses.find((c) => c.id === s.classId)?.name ?? ''} · `
+                        : ''}
+                      {sectionLabel(s.name)}
+                    </option>
+                  ))}
                 </select>
               </label>
 

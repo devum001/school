@@ -6,7 +6,7 @@ import { useSchoolFeature } from '../../app/schoolFeatureContext';
 import { useSchool } from '../../app/useSchool';
 import { Avatar, Badge, PageHeading, SearchInput, AppIcon } from '../../components/ui/Primitives';
 import { roster, attendanceSummary, statusFor } from '../../lib/selectors';
-import { orderedClasses, sectionLabel } from '../../lib/schoolLabels';
+import { orderedClasses, orderedSections, sectionLabel } from '../../lib/schoolLabels';
 export default function ClassesPage() {
   const state = useSchool();
   const feature = useSchoolFeature();
@@ -82,8 +82,7 @@ export default function ClassesPage() {
                     .join(', ') || 'No subjects assigned'}
                 </p>
               )}
-              {state.sections
-                .filter((s) => s.classId === c.id)
+              {orderedSections(state.sections.filter((s) => s.classId === c.id))
                 .map((s) => {
                   const sectionRows = rows.filter((r) => r.enrollment.sectionId === s.id);
                   const summary = attendanceSummary(

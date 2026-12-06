@@ -8,7 +8,8 @@ import { Plus } from 'lucide-react';
 import { useFeedback } from '../../app/useFeedback';
 import { AppIcon, Button, EmptyState, Panel } from '../../components/ui/Primitives';
 import DeleteDialog from '../../components/shared/DeleteDialog';
-import { sectionLabel } from '../../lib/schoolLabels';
+import { orderedClasses, orderedSections, sectionLabel } from '../../lib/schoolLabels';
+import { loadClassFilter, saveClassFilter } from '../../lib/filterPersistence';
 import type { ReactNode } from 'react';
 import '../../styles/student-timings.css';
 
@@ -68,8 +69,13 @@ export default function ClassStructureView({
   ]);
   const [params, setParams] = useSearchParams();
   const notify = useFeedback();
-  const selected = params.get('classId') ?? '';
-  const setSelected = (classId: string) =>
+  const ordered = orderedClasses(classes);
+  const persisted = loadClassFilter('settings-classes', 'app', 'current');
+  const selected = params.has('classId')
+    ? (params.get('classId') ?? '')
+    : (persisted?.classId ?? '');
+  const setSelected = (classId: string) => {
+    saveClassFilter('settings-classes', 'app', 'current', { classId, sectionId: '' });
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -80,8 +86,9 @@ export default function ClassStructureView({
       },
       { flushSync: true },
     );
-  const current = classes.find((c) => c.id === selected) ?? classes[0];
-  const sections = allSections.filter((s) => s.classId === current?.id);
+  };
+  const current = ordered.find((c) => c.id === selected) ?? ordered[0];
+  const sections = orderedSections(allSections.filter((s) => s.classId === current?.id));
   const studentCount = (id: string, isClass = false) =>
     !countsKnown
       ? '—'
@@ -103,7 +110,7 @@ export default function ClassStructureView({
           value={current.id}
           onChange={(e) => setSelected(e.target.value)}
         >
-          {classes.map((c) => (
+          {ordered.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
@@ -257,7 +264,7 @@ export default function ClassStructureView({
                 value={current.id}
                 onChange={(e) => setSelected(e.target.value)}
               >
-                {classes.map((c) => (
+                {ordered.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>

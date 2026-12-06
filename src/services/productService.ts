@@ -1,4 +1,4 @@
-import { orderedClasses } from '../lib/schoolLabels';
+import { orderedClasses, orderedSections } from '../lib/schoolLabels';
 import { z } from 'zod';
 import { apiService, ApiError } from './apiService';
 import { scoped, yearSchema, classSchema, childSchema } from './schoolSetupService';
@@ -41,6 +41,7 @@ export const productApi = {
     scoped(data.year, schoolId);
     if (data.year.id !== yearId) throw new ApiError(0, 'INVALID_RESPONSE', 'Wrong academic year.');
     data.classes = orderedClasses(data.classes);
+    data.children = orderedSections(data.children, data.classes);
     data.classes.forEach((c) => scoped(c, schoolId, yearId));
     data.children.forEach((c) => scoped(c, schoolId, yearId));
     return data;

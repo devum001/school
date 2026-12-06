@@ -14,6 +14,7 @@ import {
   AppIcon,
 } from '../../components/ui/Primitives';
 import { ClassFilters } from '../../components/shared/ClassFilters';
+import { loadClassFilter, saveClassFilter } from '../../lib/filterPersistence';
 import { roster, statusFor } from '../../lib/selectors';
 import { STATUS_LABELS } from '../../lib/config';
 import { downloadCsv } from '../../lib/download';
@@ -26,16 +27,48 @@ export default function StudentsPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState('');
   const [params, setParams] = useSearchParams();
+  const persisted = loadClassFilter('demo-students', state.school.id, state.academicYear.id);
   const query = params.get('q') ?? '';
-  const classId = params.get('class') ?? '';
-  const section = params.get('section') ?? '';
+  const hasExplicitClass = params.has('class') || params.has('classId');
+  const rawClass = params.has('class')
+    ? (params.get('class') ?? '')
+    : params.has('classId')
+      ? (params.get('classId') ?? '')
+      : (persisted?.classId ?? '');
+  const classId = state.classes.some((c) => c.id === rawClass) ? rawClass : '';
+  const rawSection = params.has('section')
+    ? (params.get('section') ?? '')
+    : hasExplicitClass
+      ? ''
+      : (persisted?.sectionId ?? '');
+  const section = state.sections.some((s) => s.classId === classId && s.id === rawSection)
+    ? rawSection
+    : '';
   const status = params.get('status') ?? '';
   const [page, setPage] = useState(1);
+  const returnParams = new URLSearchParams(params);
+  if (classId) returnParams.set('class', classId);
+  else returnParams.delete('class');
+  if (section) returnParams.set('section', section);
+  else returnParams.delete('section');
+  const currentReturn = returnParams.toString() ? `/students?${returnParams.toString()}` : '/students';
   const update = (key: string, value: string) => {
+    if (key === 'class') {
+      saveClassFilter('demo-students', state.school.id, state.academicYear.id, {
+        classId: value,
+        sectionId: '',
+      });
+    } else if (key === 'section') {
+      saveClassFilter('demo-students', state.school.id, state.academicYear.id, {
+        classId,
+        sectionId: value,
+      });
+    }
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
     if (key === 'class') next.delete('section');
+    else if (key === 'section' && classId && !next.has('class')) next.set('class', classId);
     setParams(next, { flushSync: true });
     setPage(1);
   };
@@ -147,7 +180,10 @@ export default function StudentsPage() {
               {rows.slice((current - 1) * 12, current * 12).map((r) => (
                 <tr key={r.enrollment.id}>
                   <td>
-                    <Link className="person" to={`/students/${r.student.id}`}>
+                    <Link
+                      className="person"
+                      to={`/students/${r.student.id}?${new URLSearchParams({ returnTo: currentReturn })}`}
+                    >
                       <Avatar name={r.student.name} />
                       <strong>{r.student.name}</strong>
                     </Link>
@@ -168,7 +204,10 @@ export default function StudentsPage() {
                   </td>
                   <td>
                     <div className="management-row-actions">
-                      <Link aria-label={`Open ${r.student.name}`} to={`/students/${r.student.id}`}>
+                      <Link
+                        aria-label={`Open ${r.student.name}`}
+                        to={`/students/${r.student.id}?${new URLSearchParams({ returnTo: currentReturn })}`}
+                      >
                         <ArrowUpRight size={17} />
                       </Link>
                       <Button

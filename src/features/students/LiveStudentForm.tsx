@@ -18,6 +18,7 @@ import {
   previousYearOpeningRow,
   type FeePlanDraft,
 } from '../../lib/feePlanDraft';
+import { orderedClasses, orderedSections } from '../../lib/schoolLabels';
 import { feeApi } from '../../services/feeService';
 import { useDraftGuard } from '../academics/useDraftGuard';
 import FeePlanEditor from './FeePlanEditor';
@@ -49,10 +50,13 @@ export default function LiveStudentForm({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [errors, setErrors] = useState<StudentFieldErrors>({});
-  const classes = snapshot.classes.filter((c) => c.status === 'active'),
-    sections = snapshot.children
-      .filter((c) => c.status === 'active')
-      .map((s) => ({ ...s, teacherId: s.teacherId ?? '' }));
+  const classes = orderedClasses(snapshot.classes.filter((c) => c.status === 'active')),
+    sections = orderedSections(
+      snapshot.children
+        .filter((c) => c.status === 'active')
+        .map((s) => ({ ...s, teacherId: s.teacherId ?? '' })),
+      classes,
+    );
   const classId = existing?.classId || initialClassId || classes[0]?.id || '';
   const defaultDueDate =
     today < snapshot.year.start ? snapshot.year.start : today;

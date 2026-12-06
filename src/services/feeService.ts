@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { apiService, ApiError } from './apiService';
+import { orderedClasses, orderedSections } from '../lib/schoolLabels';
 const id = z.string().regex(/^[a-f\d]{24}$/i);
 const installment = z.object({
   id: z.string(),
@@ -237,11 +238,14 @@ async function save(school: string, path: string, body: object) {
 }
 export const feeApi = {
   async context(school: string, yearId: string, signal?: AbortSignal) {
-    return parse(
+    const data = parse(
       context,
       await apiService.request(`${root(school)}/context?${query({ yearId })}`, { signal }),
       school,
     );
+    data.classes = orderedClasses(data.classes);
+    data.sections = orderedSections(data.sections, data.classes);
+    return data;
   },
   async directory(school: string, filters: FeeFilters, signal?: AbortSignal) {
     return parse(

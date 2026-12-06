@@ -15,6 +15,8 @@ import { useRemote } from '../live/useRemote';
 import { useSetupList } from '../setup/useSetupList';
 import { LoadState, Paging } from '../setup/SetupControls';
 import { downloadClassStudentTemplate } from '../../lib/studentTemplate';
+import { orderedClasses, orderedSections } from '../../lib/schoolLabels';
+import { loadClassFilter, saveClassFilter } from '../../lib/filterPersistence';
 import DeleteDialog from '../../components/shared/DeleteDialog';
 import LiveStudentImport from './LiveStudentImport';
 import StudentRosterTable from './StudentRosterTable';
@@ -83,6 +85,47 @@ export default function LiveStudents({
     />
   );
 }
+type StructureSnapshot = Awaited<ReturnType<typeof onboardingApi.structure>>;
+
+function resolveStudentFilters(
+  params: URLSearchParams,
+  classId: string | undefined,
+  filterScope: string,
+  schoolId: string,
+  yearId: string,
+  snapshot: StructureSnapshot,
+) {
+  const persisted = loadClassFilter(filterScope, schoolId, yearId);
+  const hasExplicitClass = params.has('classId') || params.has('class');
+  const rawClass = params.has('classId')
+    ? (params.get('classId') ?? '')
+    : params.has('class')
+      ? (params.get('class') ?? '')
+      : classId
+        ? classId
+        : (persisted?.classId ?? '');
+  const selectedClass =
+    snapshot.classes.length > 0 && rawClass && !snapshot.classes.some((c) => c.id === rawClass)
+      ? ''
+      : rawClass;
+  const rawSection = params.has('studentSection')
+    ? params.get('studentSection') === 'none'
+      ? ''
+      : (params.get('studentSection') ?? '')
+    : params.has('section')
+      ? (params.get('section') ?? '')
+      : hasExplicitClass
+        ? ''
+        : (persisted?.sectionId ?? '');
+  const section =
+    snapshot.children.length > 0 &&
+    rawSection &&
+    !snapshot.children.some((s) => s.classId === selectedClass && s.id === rawSection)
+      ? ''
+      : rawSection;
+  return { selectedClass, section };
+}
+
 function StudentWorkspace({
   access,
   yearId,
@@ -98,16 +141,22 @@ function StudentWorkspace({
   mode: string;
   contextLoading?: boolean;
   onChanged?: () => void;
-  snapshot: Awaited<ReturnType<typeof onboardingApi.structure>>;
+  snapshot: StructureSnapshot;
 }) {
   const [inlineImport, setInlineImport] = useState(false);
   const [params, setParams] = useSearchParams(),
     location = useLocation(),
     navigate = useNavigate();
-  const selectedClass = (params.get('classId') || classId) ?? '';
-  const section =
-      params.get('studentSection') === 'none' ? '' : (params.get('studentSection') ?? ''),
-    search = params.get('studentSearch') ?? '';
+  const filterScope = classId ? `settings-students:${classId}` : 'students';
+  const { selectedClass, section } = resolveStudentFilters(
+    params,
+    classId,
+    filterScope,
+    access.schoolId,
+    yearId,
+    snapshot,
+  );
+  const search = params.get('studentSearch') ?? '';
   const load = useCallback(
     (signal: AbortSignal, after?: string) =>
       mode === 'new' || mode === 'import'
@@ -120,6 +169,26 @@ function StudentWorkspace({
           }),
     [access.schoolId, yearId, selectedClass, section, search, mode],
   );
+  const orderedSnapshotClasses = orderedClasses(
+    snapshot.classes.filter((c) => c.status === 'active' || c.id === selectedClass),
+  );
+  const current = snapshot.classes.find((c) => c.id === selectedClass),
+    sections = orderedSections(
+      snapshot.children.filter((c) => c.classId === selectedClass),
+      orderedSnapshotClasses,
+    );
+  const returnParams = new URLSearchParams(params);
+  if (!classId) {
+    if (selectedClass) returnParams.set('classId', selectedClass);
+    else returnParams.delete('classId');
+    returnParams.delete('class');
+  }
+  if (section) returnParams.set('studentSection', section);
+  else returnParams.delete('studentSection');
+  returnParams.delete('section');
+  const currentLocation = returnParams.toString()
+    ? `${location.pathname}?${returnParams.toString()}`
+    : location.pathname;
   const list = useSetupList(load),
     [adding, setAdding] = useState(false),
     [editing, setEditing] = useState<StudentRow | null>(null),
@@ -129,23 +198,34 @@ function StudentWorkspace({
     access.permissions.includes('students.manage') &&
     snapshot.year.status !== 'closed' &&
     !snapshot.truncated;
-  const current = snapshot.classes.find((c) => c.id === selectedClass),
-    sections = snapshot.children.filter((c) => c.classId === selectedClass);
   const returnTo = params.get('returnTo'),
     destination =
       returnTo && /^\/(settings|students)(\?|$)/.test(returnTo) ? returnTo : '/students';
   const close = () => navigate(destination, { replace: true });
-  const update = (key: string, value: string) =>
+  const update = (key: string, value: string) => {
+    if (key === 'classId') {
+      saveClassFilter(filterScope, access.schoolId, yearId, { classId: value, sectionId: '' });
+    } else if (key === 'studentSection') {
+      saveClassFilter(filterScope, access.schoolId, yearId, {
+        classId: selectedClass,
+        sectionId: value,
+      });
+    }
     setParams((previous) => {
       const next = new URLSearchParams(previous);
       if (value) next.set(key, value);
       else next.delete(key);
       if (key === 'classId') {
+        next.delete('class');
         next.delete('studentSection');
+        next.delete('section');
         next.delete('import');
+      } else if (key === 'studentSection' && selectedClass && !classId && !next.has('classId')) {
+        next.set('classId', selectedClass);
       }
       return next;
     }, { flushSync: true });
+  };
   const firstPage = list.first;
   const [searchDraft, setSearchDraft] = useState(search);
   const [previousSearch, setPreviousSearch] = useState(search);
@@ -248,13 +328,11 @@ function StudentWorkspace({
                   onChange={(e) => update('classId', e.target.value)}
                 >
                   {!classId && <option value="">All classes</option>}
-                  {snapshot.classes
-                    .filter((c) => c.status === 'active' || c.id === selectedClass)
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
+                  {orderedSnapshotClasses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
                 </select>
                 {mode === 'directory' && (
                   <select
@@ -310,7 +388,7 @@ function StudentWorkspace({
                   ) : (
                     <Link
                       className="button primary"
-                      to={'/students/new?' + new URLSearchParams({ year: yearId, classId: selectedClass, sectionId: section === 'none' ? '' : section, returnTo: location.pathname + location.search }).toString()}
+                      to={'/students/new?' + new URLSearchParams({ year: yearId, classId: selectedClass, sectionId: section === 'none' ? '' : section, returnTo: currentLocation }).toString()}
                     >
                       Add student
                     </Link>
@@ -330,7 +408,12 @@ function StudentWorkspace({
                 />
               ) : (
                 <StudentRosterTable
-                  studentHref={(id) => `/students/${id}?year=${yearId}`}
+                  studentHref={(id) =>
+                    `/students/${id}?${new URLSearchParams({
+                      year: yearId,
+                      returnTo: currentLocation,
+                    }).toString()}`
+                  }
                   rows={[...(list.data?.items ?? [])]
                     .sort((a, b) =>
                       a.student.name.localeCompare(b.student.name, undefined, { sensitivity: 'base' }),

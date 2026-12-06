@@ -28,7 +28,8 @@ import {
 import { useSchoolFeature } from '../../app/schoolFeatureContext';
 import { displayDate } from '../../lib/config';
 import { downloadCsv } from '../../lib/download';
-import { orderedClasses, sectionLabel } from '../../lib/schoolLabels';
+import { orderedClasses, orderedSections, sectionLabel } from '../../lib/schoolLabels';
+import { loadClassFilter } from '../../lib/filterPersistence';
 import { studentHistoryUrl } from '../../lib/academicNavigation';
 import type { Examination } from '../../types/domain';
 
@@ -48,10 +49,16 @@ export default function ResultsView({
     feature = useSchoolFeature(),
     state = scopeStateForFeature(rawState, feature?.canMarkSubject),
     today = useToday();
-  const sections = state.sections.filter(
-    (s) => s.schoolId === state.school.id && s.classId === classId,
+  const sections = orderedSections(
+    state.sections.filter((s) => s.schoolId === state.school.id && s.classId === classId),
   );
-  const requestedScope = params.get(recentView ? 'section' : 'scope') ?? '';
+  const persisted = loadClassFilter('academics', state.school.id, state.academicYear.id);
+  const scopeParamKey = recentView ? 'section' : 'scope';
+  const requestedScope = params.has(scopeParamKey)
+    ? (params.get(scopeParamKey) ?? '')
+    : !params.has('class') && persisted?.classId === classId
+      ? persisted.sectionId
+      : '';
   const hasSectionless = roster(state).some(
     (r) => r.enrollment.classId === classId && !r.enrollment.sectionId,
   );
@@ -92,7 +99,10 @@ export default function ResultsView({
   );
   const [search, setSearch] = useState('');
   const name = state.classes.find((c) => c.id === classId)?.name ?? 'Class';
-  const from = `/academics?${params}`;
+  const fromParams = new URLSearchParams(params);
+  if (classId) fromParams.set('class', classId);
+  if (scope) fromParams.set(scopeParamKey, scope);
+  const from = `/academics?${fromParams}`;
   const history = (student: string) => studentHistoryUrl(student, undefined, from);
   const rankingTable = (rows: typeof ranked) => (
     <div className="table-wrap academic-ranking-table">

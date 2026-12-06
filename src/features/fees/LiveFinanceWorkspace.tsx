@@ -1,8 +1,9 @@
 import FeeOnboardingWorkspace from './onboarding/FeeOnboardingWorkspace';
 import SalarySetupWorkspace from '../hr/SalarySetupWorkspace';
-import { orderedClasses } from '../../lib/schoolLabels';
+import { orderedClasses, orderedSections } from '../../lib/schoolLabels';
+import { loadClassFilter, saveClassFilter } from '../../lib/filterPersistence';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Download, RefreshCw } from 'lucide-react';
 import {
   AppIcon,
@@ -225,19 +226,73 @@ function FeeWorkspace({
   setTab: (t: string) => void;
   setYear: (id: string) => void;
 }) {
-  const [classId, setClass] = useState(''),
-    [sectionId, setSection] = useState(''),
-    [search, setSearch] = useState(''),
-    [debounced, setDebounced] = useState(''),
-    [status, setStatus] = useState(''),
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const persisted = loadClassFilter('finance', schoolId, context.yearId);
+  const initialRawClass = params.has('classId')
+    ? (params.get('classId') ?? '')
+    : params.has('class')
+      ? (params.get('class') ?? '')
+      : (persisted?.classId ?? '');
+  const validInitialClass = context.classes.some((c) => c.id === initialRawClass)
+    ? initialRawClass
+    : '';
+  const initialRawSection = params.has('sectionId')
+    ? (params.get('sectionId') ?? '')
+    : params.has('section')
+      ? (params.get('section') ?? '')
+      : params.has('classId') || params.has('class')
+        ? ''
+        : (persisted?.sectionId ?? '');
+  const validInitialSection = context.sections.some(
+    (s) => s.classId === validInitialClass && s.id === initialRawSection,
+  )
+    ? initialRawSection
+    : '';
+  const initialStatus = params.has('feeStatus')
+    ? (params.get('feeStatus') ?? '')
+    : (persisted?.status ?? '');
+  const initialSearch = params.has('feeSearch')
+    ? (params.get('feeSearch') ?? '')
+    : (persisted?.search ?? '');
+
+  const [classId, setClass] = useState(validInitialClass),
+    [sectionId, setSection] = useState(validInitialSection),
+    [search, setSearch] = useState(initialSearch),
+    [debounced, setDebounced] = useState(initialSearch),
+    [status, setStatus] = useState(initialStatus),
     [page, setPage] = useState(1),
     [selected, setSelected] = useState<Map<string, FeeStudentRow>>(new Map()),
     [action, setAction] = useState<'setup' | 'opening' | null>(null),
     [student, setStudent] = useState<{ row: FeeStudentRow; collect: boolean } | null>(null),
     [quickCollectStudent, setQuickCollectStudent] = useState<FeeStudentRow | null>(null),
     [error, setError] = useState(''),
-    [version, setVersion] = useState(0),
-    [params, setParams] = useSearchParams();
+    [version, setVersion] = useState(0);
+  const persistFinanceFilters = (next: {
+    classId: string;
+    sectionId: string;
+    status: string;
+    search: string;
+  }) => {
+    saveClassFilter('finance', schoolId, context.yearId, next);
+    setParams(
+      (previous) => {
+        const updated = new URLSearchParams(previous);
+        if (next.classId) updated.set('classId', next.classId);
+        else updated.delete('classId');
+        updated.delete('class');
+        if (next.sectionId) updated.set('sectionId', next.sectionId);
+        else updated.delete('sectionId');
+        updated.delete('section');
+        if (next.status) updated.set('feeStatus', next.status);
+        else updated.delete('feeStatus');
+        if (next.search) updated.set('feeSearch', next.search);
+        else updated.delete('feeSearch');
+        return updated;
+      },
+      { replace: true },
+    );
+  };
   const period = (params.get('period') === 'cycle' ? 'cycle' : 'year') as 'year' | 'cycle';
   const studentFeesTableWrapRef = useRef<HTMLDivElement>(null);
   const studentFeesTheadRef = useRef<HTMLTableSectionElement>(null);
@@ -469,6 +524,7 @@ function FeeWorkspace({
                         setStatus('pending');
                         setClass('');
                         setSection('');
+                        persistFinanceFilters({ classId: '', sectionId: '', status: 'pending', search });
                         reset();
                         setTab('Student Fees');
                       }}
@@ -492,7 +548,16 @@ function FeeWorkspace({
                         </tr>
                       </thead>
                       <tbody>
-                        {overviewData.classes.map((c) => (
+                        {(() => {
+                          const classRank = new Map(
+                            orderedClasses(context.classes).map((item, idx) => [item.id, idx]),
+                          );
+                          return [...overviewData.classes].sort((a, b) => {
+                            const ra = a._id ? (classRank.get(a._id) ?? Number.MAX_SAFE_INTEGER - 1) : Number.MAX_SAFE_INTEGER;
+                            const rb = b._id ? (classRank.get(b._id) ?? Number.MAX_SAFE_INTEGER - 1) : Number.MAX_SAFE_INTEGER;
+                            return ra - rb;
+                          });
+                        })().map((c) => (
                           <tr key={c._id ?? 'former'}>
                             <th>
                               {context.classes.find((v) => v.id === c._id)?.name ??
@@ -514,6 +579,7 @@ function FeeWorkspace({
                     setStatus('overdue');
                     setClass('');
                     setSection('');
+                    persistFinanceFilters({ classId: '', sectionId: '', status: 'overdue', search });
                     reset();
                     setTab('Student Fees');
                   }}
@@ -526,6 +592,7 @@ function FeeWorkspace({
                     setStatus('outstanding');
                     setClass('');
                     setSection('');
+                    persistFinanceFilters({ classId: '', sectionId: '', status: 'outstanding', search });
                     reset();
                     setTab('Student Fees');
                   }}
@@ -551,6 +618,7 @@ function FeeWorkspace({
                       value={search}
                       onChange={(v) => {
                         setSearch(v);
+                        persistFinanceFilters({ classId, sectionId, status, search: v });
                         reset();
                       }}
                       placeholder="Name or admission no..."
@@ -561,8 +629,10 @@ function FeeWorkspace({
                     <select
                       value={classId}
                       onChange={(e) => {
-                        setClass(e.target.value);
+                        const nextClass = e.target.value;
+                        setClass(nextClass);
                         setSection('');
+                        persistFinanceFilters({ classId: nextClass, sectionId: '', status, search });
                         reset();
                       }}
                     >
@@ -580,18 +650,21 @@ function FeeWorkspace({
                       value={sectionId}
                       disabled={!classId}
                       onChange={(e) => {
-                        setSection(e.target.value);
+                        const nextSection = e.target.value;
+                        setSection(nextSection);
+                        persistFinanceFilters({ classId, sectionId: nextSection, status, search });
                         reset();
                       }}
                     >
                       <option value="">Whole class</option>
-                      {context.sections
-                        .filter((s) => s.classId === classId)
-                        .map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
+                      {orderedSections(
+                        context.sections.filter((s) => s.classId === classId),
+                        context.classes,
+                      ).map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <label className="field fee-header-filter fee-filter-status">
@@ -600,7 +673,9 @@ function FeeWorkspace({
                       value={status}
                       aria-label="Fee status"
                       onChange={(e) => {
-                        setStatus(e.target.value);
+                        const nextStatus = e.target.value;
+                        setStatus(nextStatus);
+                        persistFinanceFilters({ classId, sectionId, status: nextStatus, search });
                         reset();
                       }}
                     >
@@ -787,7 +862,19 @@ function FeeWorkspace({
                         )}
                         <th scope="row">
                           <Link
-                            to={`/students/${r.id}?year=${context.yearId}&tab=fees`}
+                            to={`/students/${r.id}?${new URLSearchParams({
+                              year: context.yearId,
+                              tab: 'fees',
+                              returnTo: (() => {
+                                const rp = new URLSearchParams(params);
+                                rp.set('tab', tab);
+                                if (classId) rp.set('classId', classId);
+                                if (sectionId) rp.set('sectionId', sectionId);
+                                if (status) rp.set('feeStatus', status);
+                                if (search) rp.set('feeSearch', search);
+                                return `${location.pathname}?${rp.toString()}`;
+                              })(),
+                            }).toString()}`}
                             style={{ color: '#0f172a', textDecoration: 'none', fontWeight: 600 }}
                             title="View student fee profile"
                           >

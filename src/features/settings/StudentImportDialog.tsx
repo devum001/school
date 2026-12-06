@@ -24,7 +24,7 @@ import { repository } from '../../lib/repository';
 import { previewStudentImport, type StudentImportPreview } from '../../lib/studentImport';
 import { readStudentWorkbook, type ExcelCell } from '../../lib/xlsx';
 import { downloadClassStudentTemplate } from '../../lib/studentTemplate';
-import { sectionLabel } from '../../lib/schoolLabels';
+import { orderedClasses, sectionLabel } from '../../lib/schoolLabels';
 import '../setup/import.css';
 
 function formatByteSize(bytes: number): string {
@@ -331,13 +331,13 @@ export default function StudentImportDialog({
                           setPreview(null);
                         }}
                       >
-                        {state.classes
-                          .filter((c) => c.schoolId === state.school.id)
-                          .map((c) => (
-                            <option key={c.id} value={c.id}>
-                              Use the Class column (default: {c.name})
-                            </option>
-                          ))}
+                        {orderedClasses(
+                          state.classes.filter((c) => c.schoolId === state.school.id),
+                        ).map((c) => (
+                          <option key={c.id} value={c.id}>
+                            Use the Class column (default: {c.name})
+                          </option>
+                        ))}
                       </select>
                     </div>
 

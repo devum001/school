@@ -24,6 +24,7 @@ import { StudentFees } from '../fees/StudentFees';
 import { StudentAcademics } from '../academics/StudentAcademics';
 import { StudentAttendance } from './StudentAttendance';
 import EntityDocuments from '../../components/shared/EntityDocuments';
+import { returnBackLabel, safeReturnPath } from '../../lib/filterPersistence';
 import '../../styles/ledgers.css';
 const tabs = ['overview', 'attendance', 'fees', 'academics', 'documents'] as const;
 const tabIcons: Record<(typeof tabs)[number], IconName> = {
@@ -43,6 +44,15 @@ export default function StudentProfilePage() {
   const monthName = new Date(`${today}T12:00:00`).toLocaleDateString('en-IN', { month: 'long' });
   const { studentId } = useParams();
   const [params, setParams] = useSearchParams();
+  const backPath =
+    safeReturnPath(params.get('returnTo') ?? params.get('from')) ?? '/students';
+  const backLabel = returnBackLabel(backPath);
+  const profileTabHref = (targetTab: (typeof tabs)[number]) => {
+    const next = new URLSearchParams(params);
+    next.set('year', state.academicYear.id);
+    next.set('tab', targetTab);
+    return `/students/${studentId}?${next.toString()}`;
+  };
   const requestedTab = params.get('tab') as (typeof tabs)[number] | null;
   const tab =
     requestedTab &&
@@ -117,9 +127,9 @@ export default function StudentProfilePage() {
   };
   return (
     <>
-      <Link to="/students" className="back-link">
+      <Link to={backPath} className="back-link">
         <ArrowLeft size={15} />
-        Student directory
+        {backLabel}
       </Link>
       <div className="profile-hero">
         <Avatar name={student.name} large />
@@ -185,7 +195,7 @@ export default function StudentProfilePage() {
         <DeleteStudentDialog
           studentId={student.id}
           onClose={() => setDeleting(false)}
-          onDeleted={() => navigate('/students')}
+          onDeleted={() => navigate(backPath)}
         />
       )}
       <SectionNavigation
@@ -222,7 +232,7 @@ export default function StudentProfilePage() {
                   detail={`${attendance.attended} attending / ${attendance.marked} marked days`}
                   icon={<AppIcon name="attendance" size={24} />}
                   tone="green"
-                  href={`/students/${student.id}?year=${state.academicYear.id}&tab=attendance`}
+                  href={profileTabHref('attendance')}
                 />
               )}
               {(!bridge || bridge.fees) && (
@@ -238,7 +248,7 @@ export default function StudentProfilePage() {
                   }
                   icon={<AppIcon name="finance-balance" size={24} />}
                   tone="amber"
-                  href={`/students/${student.id}?year=${state.academicYear.id}&tab=fees`}
+                  href={profileTabHref('fees')}
                 />
               )}
               {(!bridge || bridge.academics) && (
@@ -251,7 +261,7 @@ export default function StudentProfilePage() {
                       : 'No results recorded yet'
                   }
                   icon={<AppIcon name="trophy" size={24} />}
-                  href={`/students/${student.id}?year=${state.academicYear.id}&tab=academics`}
+                  href={profileTabHref('academics')}
                 />
               )}
             </div>

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { safeReturnPath } from '../../lib/filterPersistence';
 import { SchoolFeatureContext, type SchoolFeatureData } from '../../app/schoolFeatureContext';
 import { Button, LoadingOverlay, Panel } from '../../components/ui/Primitives';
 import EntityDocuments from '../../components/shared/EntityDocuments';
@@ -19,7 +20,10 @@ const unsupported = async (): Promise<never> => {
 export default function LiveStudentProfile({ yearId }: { yearId: string | null }) {
   const { schoolId, access } = useLiveSchool(),
     { studentId = '' } = useParams(),
+    [params] = useSearchParams(),
     navigate = useNavigate();
+  const backPath =
+    safeReturnPath(params.get('returnTo') ?? params.get('from')) ?? '/students';
   const load = useCallback(
     (signal: AbortSignal) =>
       yearId ? loadStudentProfile(schoolId, yearId, studentId, signal) : Promise.resolve(null),
@@ -117,7 +121,7 @@ export default function LiveStudentProfile({ yearId }: { yearId: string | null }
             onClose={() => setDeleting(false)}
             onDelete={async () => {
               await productApi.deleteStudent(schoolId, yearId, row.student);
-              navigate('/students');
+              navigate(backPath);
             }}
           />
         )}

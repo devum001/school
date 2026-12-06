@@ -14,6 +14,7 @@ import { accessError, type SchoolAccess } from '../../services/schoolAccessServi
 import { useRemote } from '../live/useRemote';
 import { useSetupList } from './useSetupList';
 import { ConfirmAction, LoadState, Paging } from './SetupControls';
+import { orderedClasses, orderedSections } from '../../lib/schoolLabels';
 export default function PeopleRelations({
   access,
   yearId,
@@ -148,7 +149,7 @@ function RelationList({
                     }}
                   >
                     <option value="">All classes</option>
-                    {options.data?.sections.classes.map((c) => (
+                    {orderedClasses(options.data?.sections.classes ?? []).map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
                       </option>
@@ -163,13 +164,16 @@ function RelationList({
                     onChange={(e) => setSectionId(e.target.value)}
                   >
                     <option value="">All sections</option>
-                    {options.data?.sections.children
-                      .filter((s) => !classId || s.classId === classId)
-                      .map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
+                    {orderedSections(
+                      (options.data?.sections.children ?? []).filter(
+                        (s) => !classId || s.classId === classId,
+                      ),
+                      options.data?.sections.classes,
+                    ).map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="field hr-inline-filter">
@@ -470,13 +474,13 @@ function AssignmentForm({
                   }}
                 >
                   <option value="">Choose class</option>
-                  {structure.data.sections.classes
-                    .filter((item) => item.status === 'active')
-                    .map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
+                  {orderedClasses(
+                    structure.data.sections.classes.filter((item) => item.status === 'active'),
+                  ).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label>
@@ -496,13 +500,15 @@ function AssignmentForm({
                       ? 'Choose section'
                       : 'Whole class · no sections'}
                   </option>
-                  {structure.data.sections.children
-                    .filter((item) => item.classId === classId && item.status === 'active')
-                    .map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
+                  {orderedSections(
+                    structure.data.sections.children.filter(
+                      (item) => item.classId === classId && item.status === 'active',
+                    ),
+                  ).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label>

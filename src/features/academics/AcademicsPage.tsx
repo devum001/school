@@ -24,6 +24,7 @@ import DeleteDialog from '../../components/shared/DeleteDialog';
 import { displayDate } from '../../lib/config';
 
 import { orderedClasses } from '../../lib/schoolLabels';
+import { loadClassFilter, saveClassFilter } from '../../lib/filterPersistence';
 
 import { testRoster } from '../../lib/academics';
 
@@ -55,8 +56,9 @@ export default function AcademicsPage() {
   const [params, setParams] = useSearchParams();
 
   const classes = orderedClasses(state.classes.filter((c) => c.schoolId === state.school.id));
-
-  const classId = classes.find((c) => c.id === params.get('class'))?.id ?? classes[0]?.id ?? '';
+  const persisted = loadClassFilter('academics', state.school.id, state.academicYear.id);
+  const requestedClass = params.has('class') ? params.get('class') : persisted?.classId;
+  const classId = classes.find((c) => c.id === requestedClass)?.id ?? classes[0]?.id ?? '';
 
   const resultsView = ['results', 'rankings'].includes(params.get('view') ?? '');
 
@@ -67,6 +69,16 @@ export default function AcademicsPage() {
   const [query, setQuery] = useState('');
 
   const change = (values: Record<string, string | null>) => {
+    const nextClassId = values.class ?? classId;
+    if ('class' in values || 'scope' in values || 'section' in values) {
+      saveClassFilter('academics', state.school.id, state.academicYear.id, {
+        classId: nextClassId,
+        sectionId:
+          'class' in values
+            ? ''
+            : (values.scope ?? values.section ?? persisted?.sectionId ?? '') || '',
+      });
+    }
     const next = new URLSearchParams(params);
     next.set('class', classId);
     Object.entries(values).forEach(([key, value]) =>
