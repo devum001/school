@@ -91,16 +91,15 @@ export default function LiveSchoolSettings() {
   const { access, schoolId, status, reload } = context;
   const isTeacherScoped =
     !access.owner &&
-    Boolean(status.selfTeaching || status.selfLinked || access.permissions.includes('teaching.self'));
+    Boolean(
+      status.selfTeaching || status.selfLinked || access.permissions.includes('teaching.self'),
+    );
   const can = (p: string) => access.permissions.includes(p);
   const canManageCommunication =
-    !isTeacherScoped && (access.owner || can('school.profile.manage'));
+    can('whatsapp.manage') || (!isTeacherScoped && (access.owner || can('school.profile.manage')));
   const canManageTemplates =
     !isTeacherScoped &&
-    (access.owner ||
-      can('school.profile.manage') ||
-      can('fees.manage') ||
-      can('payroll.manage'));
+    (access.owner || can('school.profile.manage') || can('fees.manage') || can('payroll.manage'));
   const denied = (
     <Panel>
       <p>Your role does not include access to this feature.</p>
@@ -114,7 +113,9 @@ export default function LiveSchoolSettings() {
           : [
               ...(can('school.profile.view') ? ['General'] : []),
               ...(can('classes.view') && !isTeacherScoped ? ['Classes, Sections & Grades'] : []),
-              ...(can('payroll.view') && can('payroll.manage') && !isTeacherScoped ? ['Staff & Payroll'] : []),
+              ...(can('payroll.view') && can('payroll.manage') && !isTeacherScoped
+                ? ['Staff & Payroll']
+                : []),
               ...(canManageCommunication ? ['Communication'] : []),
               ...(can('roles.view') || can('memberships.view') ? ['Roles & Permissions'] : []),
               ...(canManageTemplates ? ['Templates'] : []),
@@ -149,11 +150,7 @@ export default function LiveSchoolSettings() {
             denied
           );
         if (tab === 'Communication')
-          return canManageCommunication ? (
-            <LiveNotificationsWorkspace settingsMode />
-          ) : (
-            denied
-          );
+          return canManageCommunication ? <LiveNotificationsWorkspace settingsMode /> : denied;
         if (tab === 'Templates')
           return canManageTemplates ? (
             <TemplatesSettings

@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { SchoolFeatureContext, type SchoolFeatureData } from '../../app/schoolFeatureContext';
 import { Button, LoadingOverlay, Panel } from '../../components/ui/Primitives';
 import {
   cancelScheduledNotice,
   communicationFor,
   createNotice,
-  dispatchCommunication,
   publishCommunication,
   reconcileCommunication,
   saveCommunicationSettings,
@@ -19,6 +18,8 @@ import { useLiveSchool } from '../live/schoolContext';
 import { useRemote } from '../live/useRemote';
 import CommunicationSettings from '../settings/CommunicationSettings';
 import CommunicationWorkspace from './CommunicationWorkspace';
+import WhatsAppWorkspace from '../whatsapp/WhatsAppWorkspace';
+import SectionNavigation from '../../components/shared/SectionNavigation';
 
 interface CommunicationSnapshotResponse {
   today: string;
@@ -59,7 +60,7 @@ function hydrateCommunicationState(rawState: DemoState, today: string): DemoStat
         }
       : baseCommunication,
   };
-  return reconcileCommunication(withComm, today);
+  return reconcileCommunication(withComm, today, false);
 }
 
 export default function LiveNotificationsWorkspace({
@@ -67,6 +68,49 @@ export default function LiveNotificationsWorkspace({
 }: {
   settingsMode?: boolean;
 }) {
+  const [params, setParams] = useSearchParams();
+  const { access } = useLiveSchool();
+  const onlyWhatsApp = !access.permissions.some((p) =>
+    [
+      'overview.view',
+      'school.profile.view',
+      'students.view',
+      'fees.view',
+      'student-attendance.view',
+    ].includes(p),
+  );
+  if (
+    (!settingsMode && (params.get('tab') === 'WhatsApp' || onlyWhatsApp)) ||
+    (settingsMode && params.get('section') === 'whatsapp')
+  ) {
+    return (
+      <>
+        {settingsMode && (
+          <SectionNavigation
+            label="Settings features"
+            variant="secondary"
+            value="whatsapp"
+            onChange={(section) =>
+              setParams((previous) => {
+                const next = new URLSearchParams(previous);
+                next.set('section', section);
+                return next;
+              })
+            }
+            items={[
+              { id: 'channels', label: 'Channels' },
+              { id: 'messages', label: 'Message Templates' },
+              { id: 'whatsapp', label: 'WhatsApp & billing' },
+            ]}
+          />
+        )}
+        <WhatsAppWorkspace settingsMode={settingsMode} />
+      </>
+    );
+  }
+  return <LegacyCommunication settingsMode={settingsMode} />;
+}
+function LegacyCommunication({ settingsMode = false }: { settingsMode?: boolean }) {
   const { schoolId, status, access } = useLiveSchool();
   const [params] = useSearchParams();
   const yearId = params.get('year') || status.currentAcademicYearId || '';
@@ -136,6 +180,7 @@ function LiveNotificationsContent({
   permissions: readonly string[];
   settingsMode: boolean;
 }) {
+  const [saveError, setSaveError] = useState('');
   const [state, setState] = useState<DemoState>(initial.state);
   const stateRef = useRef<DemoState>(initial.state);
 
@@ -149,9 +194,10 @@ function LiveNotificationsContent({
             method: 'PUT',
             body: nextState.communication,
           })
-          .catch(() => {
-            // Keep optimistic UI state; user can retry if needed.
-          });
+          .then(() => setSaveError(''))
+          .catch(() =>
+            setSaveError('Communication changes could not be saved. Refresh before retrying.'),
+          );
       }
     },
     [schoolId],
@@ -161,7 +207,7 @@ function LiveNotificationsContent({
     setLiveRepositoryAdapter({
       getSnapshot: () => stateRef.current,
       refreshCommunication(date) {
-        const next = reconcileCommunication(stateRef.current, date || initial.today);
+        const next = reconcileCommunication(stateRef.current, date || initial.today, false);
         const prevJson = JSON.stringify(stateRef.current.communication?.records ?? []);
         const nextJson = JSON.stringify(next.communication?.records ?? []);
         stateRef.current = next;
@@ -172,14 +218,19 @@ function LiveNotificationsContent({
               method: 'PUT',
               body: next.communication,
             })
-            .catch(() => {});
+            .catch(() => setSaveError('Communication refresh could not be saved. Please retry.'));
         }
       },
-      dispatchCommunication(ids) {
-        const next = dispatchCommunication(stateRef.current, ids);
-        persistCommunication(next);
+      dispatchCommunication() {
+        throw new Error(
+          'For real delivery, open WhatsApp, choose an approved template and select recipients. Other delivery channels are not connected yet.',
+        );
       },
       createNotice(input) {
+        if (!input.scheduledAt)
+          throw new Error(
+            'Use the WhatsApp tab to send real messages. This notice editor saves scheduled drafts only.',
+          );
         const next = createNotice(stateRef.current, input);
         persistCommunication(next);
       },
@@ -188,11 +239,11 @@ function LiveNotificationsContent({
         persistCommunication(next);
       },
       saveCommunicationSettings(settings) {
-        const next = saveCommunicationSettings(stateRef.current, settings);
+        const next = saveCommunicationSettings(stateRef.current, settings, false);
         persistCommunication(next);
       },
       publishCommunication(examId, results) {
-        const next = publishCommunication(stateRef.current, examId, results);
+        const next = publishCommunication(stateRef.current, examId, results, false);
         persistCommunication(next);
       },
     });
@@ -222,7 +273,20 @@ function LiveNotificationsContent({
 
   return (
     <SchoolFeatureContext.Provider value={feature}>
+      {!settingsMode && (
+        <p className="info-banner">
+          For real WhatsApp delivery, use{' '}
+          <Link to="/notifications?tab=WhatsApp">WhatsApp & billing</Link>. Existing notification
+          entries are preparation records, not proof of delivery. Scheduled drafts are not sent
+          automatically.
+        </p>
+      )}
       {settingsMode ? <CommunicationSettings /> : <CommunicationWorkspace />}
+      {saveError && (
+        <p role="alert" className="form-error">
+          {saveError}
+        </p>
+      )}
     </SchoolFeatureContext.Provider>
   );
 }

@@ -1,3 +1,4 @@
+import { useSchoolFeature } from '../../app/schoolFeatureContext';
 import SectionNavigation from '../../components/shared/SectionNavigation';
 import { useSettingsSection } from './useSettingsSection';
 import { useState } from 'react';
@@ -16,9 +17,11 @@ import { useDraftGuard } from '../academics/useDraftGuard';
 import '../notifications/communication.css';
 
 export default function CommunicationSettings() {
+  const feature = useSchoolFeature();
   const { section, navigation } = useSettingsSection([
     { id: 'channels', label: 'Channels' },
     { id: 'messages', label: 'Message Templates' },
+    ...(feature ? [{ id: 'whatsapp', label: 'WhatsApp & billing' }] : []),
   ]);
   const state = useSchool(),
     notify = useFeedback(),

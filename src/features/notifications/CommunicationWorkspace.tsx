@@ -1,3 +1,4 @@
+import { useSchoolFeature } from '../../app/schoolFeatureContext';
 import SectionNavigation from '../../components/shared/SectionNavigation';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -15,8 +16,10 @@ import SendNotice from './SendNotice';
 import './communication.css';
 import '../../styles/admin-settings.css';
 
-const tabs = ['Overview', 'Compose Notice', 'History'] as const;
+const baseTabs = ['Overview', 'Compose Notice', 'History'] as const;
 export default function CommunicationWorkspace() {
+  const feature = useSchoolFeature();
+  const tabs = feature ? [...baseTabs, 'WhatsApp'] : [...baseTabs];
   const state = useSchool(),
     today = useToday(),
     [params, setParams] = useSearchParams();

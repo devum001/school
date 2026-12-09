@@ -356,15 +356,20 @@ export function reconcileCommunication(
 export function saveCommunicationSettings(
   state: DemoState,
   input: CommunicationSettings,
+  automatic = true,
 ): DemoState {
   const next = initializeCommunication(state);
-  return reconcileCommunication({
-    ...next,
-    communication: {
-      ...communicationFor(next),
-      settings: communicationSettingsSchema.parse(input),
+  return reconcileCommunication(
+    {
+      ...next,
+      communication: {
+        ...communicationFor(next),
+        settings: communicationSettingsSchema.parse(input),
+      },
     },
-  });
+    undefined,
+    automatic,
+  );
 }
 export function dispatchCommunication(state: DemoState, ids: string[]): DemoState {
   const next = reconcileCommunication(state, getSchoolDate(), false),
@@ -484,6 +489,7 @@ export function publishCommunication(
   state: DemoState,
   examId: string,
   results: boolean,
+  automatic = true,
 ): DemoState {
   const exam = state.exams.find(
     (e) =>
@@ -497,8 +503,12 @@ export function publishCommunication(
   const next = initializeCommunication(state),
     communication = communicationFor(next),
     field = results ? 'publishedResults' : 'publishedTests';
-  return reconcileCommunication({
-    ...next,
-    communication: { ...communication, [field]: [...new Set([...communication[field], examId])] },
-  });
+  return reconcileCommunication(
+    {
+      ...next,
+      communication: { ...communication, [field]: [...new Set([...communication[field], examId])] },
+    },
+    undefined,
+    automatic,
+  );
 }

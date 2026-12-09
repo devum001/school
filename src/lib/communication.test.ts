@@ -389,3 +389,18 @@ describe('communication rules, queues and demo delivery', () => {
     expect(() => communicationSettingsSchema.parse(settings)).toThrow(/confirmation/);
   });
 });
+
+it('live settings changes preserve scheduled records without simulated delivery', () => {
+  let state = createNotice(fixture(), { ...manual, scheduledAt: '2026-10-14T08:00:00Z' });
+  const ids = communicationFor(state)
+    .records.filter((record) => record.status === 'Scheduled')
+    .map((record) => record.id);
+  vi.setSystemTime(new Date('2026-10-15T08:00:00Z'));
+  state = saveCommunicationSettings(state, communicationFor(state).settings, false);
+  expect(ids.length).toBeGreaterThan(0);
+  expect(
+    communicationFor(state)
+      .records.filter((record) => ids.includes(record.id))
+      .every((record) => record.status === 'Scheduled'),
+  ).toBe(true);
+});

@@ -182,6 +182,9 @@ export function accessError(error: unknown, action?: 'member' | 'role') {
 }
 export const permissionLabel = (permission: string) =>
   ({
+    'whatsapp.view': 'View school WhatsApp usage and delivery logs',
+    'whatsapp.send': 'Send school WhatsApp messages (billable)',
+    'whatsapp.manage': 'Connect school WhatsApp and access Meta billing',
     'overview.view': 'View school overview',
     'teaching.self': 'View own assigned classes and students',
     'student-attendance.view': 'View school student attendance',

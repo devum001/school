@@ -24,7 +24,12 @@ export function portalAccess(
     if (path === '/attendance/staff')
       return !context.teacherScoped && (can('attendance.manage') || can('attendance.view'));
     if (path === '/notifications')
-      return !context.teacherScoped && (can('overview.view') || can('school.profile.view'));
+      return (
+        can('whatsapp.view') ||
+        can('whatsapp.send') ||
+        can('whatsapp.manage') ||
+        (!context.teacherScoped && (can('overview.view') || can('school.profile.view')))
+      );
     return path === '/settings';
   };
   const home =

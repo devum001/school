@@ -29,6 +29,16 @@ const messages: Record<number, string> = {
   429: 'Too many attempts. Please wait before trying again.',
 };
 const setupMessages: Record<string, string> = {
+  WA_DISABLED: 'WhatsApp setup is not enabled yet. Contact your platform administrator.',
+  WA_CONNECT: 'Connect or reconnect this school’s WhatsApp account before sending.',
+  WA_PROVIDER:
+    'Meta could not complete this request. Check your connection and payment settings in WhatsApp Manager.',
+  WA_INPUT:
+    'Check the selected template, recipients and message fields. Select at most 1,000 recipients per batch.',
+  WA_SETUP: 'WhatsApp storage needs initialization by your platform administrator.',
+  WA_STATE: 'This connection attempt expired or was already used. Start again.',
+  WA_CONFLICT:
+    'The connection, recipients or message changed. Refresh the preview before sending again.',
   FEE_DRAFT_STORAGE:
     'Fee onboarding storage needs initialization. Run initialize-fee-onboarding preflight and apply.',
   FEE_DRAFT_STATE: 'This fee draft is busy or changed. Refresh its progress before continuing.',

@@ -53,6 +53,7 @@ export const permissionModule = (permission: string) => {
         payroll: 'Payroll',
         fees: 'Fees',
         contacts: 'Quick Connect',
+        whatsapp: 'WhatsApp messaging',
         memberships: 'School accounts',
         roles: 'Roles & permissions',
         audit: 'Audit reports',
