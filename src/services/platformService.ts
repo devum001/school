@@ -443,6 +443,128 @@ export const platformService = {
       method: 'DELETE',
     })) as { deleted: boolean };
   },
+
+  async schoolBackups(signal?: AbortSignal): Promise<{
+    configured: boolean;
+    bucket: string;
+    retentionCount: number;
+    schedule: string;
+    schools: Array<{
+      schoolId: string;
+      schoolName: string;
+      schoolCode: string;
+      slug: string;
+      status: string;
+      backupsCount: number;
+      latestBackupAt: string | null;
+      latestDbSizeBytes: number;
+      latestUploadsSizeBytes: number;
+    }>;
+  }> {
+    return (await apiService.request('/platform/backups/schools', { signal })) as {
+      configured: boolean;
+      bucket: string;
+      retentionCount: number;
+      schedule: string;
+      schools: Array<{
+        schoolId: string;
+        schoolName: string;
+        schoolCode: string;
+        slug: string;
+        status: string;
+        backupsCount: number;
+        latestBackupAt: string | null;
+        latestDbSizeBytes: number;
+        latestUploadsSizeBytes: number;
+      }>;
+    };
+  },
+
+  async schoolBackupDetail(
+    schoolId: string,
+    signal?: AbortSignal,
+  ): Promise<{
+    school: { id: string; name: string; code: string; slug: string; status: string };
+    items: Array<{
+      id: string;
+      schoolId: string;
+      schoolName: string;
+      schoolCode: string;
+      createdAt: string;
+      trigger: 'manual' | 'scheduled';
+      status: 'verified';
+      dbSizeBytes: number;
+      uploadsSizeBytes: number;
+      hasUploads: boolean;
+      collectionsCount: number;
+      documentsCount: number;
+    }>;
+  }> {
+    return (await apiService.request(`/platform/backups/schools/${encodeURIComponent(schoolId)}`, {
+      signal,
+    })) as {
+      school: { id: string; name: string; code: string; slug: string; status: string };
+      items: Array<{
+        id: string;
+        schoolId: string;
+        schoolName: string;
+        schoolCode: string;
+        createdAt: string;
+        trigger: 'manual' | 'scheduled';
+        status: 'verified';
+        dbSizeBytes: number;
+        uploadsSizeBytes: number;
+        hasUploads: boolean;
+        collectionsCount: number;
+        documentsCount: number;
+      }>;
+    };
+  },
+
+  async runSchoolBackup(schoolId: string) {
+    return (await apiService.request(
+      `/platform/backups/schools/${encodeURIComponent(schoolId)}/run`,
+      { method: 'POST' },
+    )) as { snapshot: { id: string; dbSizeBytes: number } };
+  },
+
+  async runAllSchoolBackups() {
+    return (await apiService.request('/platform/backups/schools/run-all', {
+      method: 'POST',
+    })) as { schoolsCount: number; fullSnapshotId: string };
+  },
+
+  async schoolBackupDownloadUrl(
+    schoolId: string,
+    id: string,
+    file: 'db' | 'uploads',
+  ): Promise<{ url: string; filename: string }> {
+    return (await apiService.request(
+      `/platform/backups/schools/${encodeURIComponent(schoolId)}/${encodeURIComponent(id)}/download-url?file=${file}`,
+    )) as { url: string; filename: string };
+  },
+
+  async restoreSchoolBackup(
+    schoolId: string,
+    id: string,
+    confirmText: string,
+    includeUploads: boolean,
+  ) {
+    return (await apiService.request(
+      `/platform/backups/schools/${encodeURIComponent(schoolId)}/${encodeURIComponent(id)}/restore`,
+      {
+        method: 'POST',
+        body: { confirmText, includeUploads },
+      },
+    )) as { restored: boolean; schoolId: string; id: string };
+  },
+
+  async deleteSchoolBackup(schoolId: string, id: string) {
+    return (await apiService.request(
+      `/platform/backups/schools/${encodeURIComponent(schoolId)}/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    )) as { deleted: boolean };
+  },
 };
 
 export function platformError(error: unknown) {
