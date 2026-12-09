@@ -790,7 +790,7 @@
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 550px) {
   .punch-page {
     width: 100%;
     max-width: 100%;
@@ -834,8 +834,8 @@
   }
 
   .punch-header-refresh {
-    width: 30px;
-    height: 30px;
+    width: 44px;
+    height: 44px;
   }
 
   .punch-main-card {
@@ -879,13 +879,7 @@
   }
 
   .punch-main-col-right {
-    order: -1;
-    margin-bottom: 2px;
-  }
-
-  .punch-illustration-wrap {
-    width: 120px;
-    height: 80px;
+    display: none;
   }
 
   .punch-main-col-left {
@@ -934,7 +928,7 @@
   .punch-action-btn {
     width: 100%;
     max-width: 100%;
-    height: 42px;
+    min-height: 44px;
     padding: 0 16px;
     font-size: 14.5px;
     border-radius: 10px;
@@ -1010,14 +1004,14 @@
     border-radius: 6px;
     min-width: 0;
     max-width: 100%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .punch-loc-pill-btn {
-    font-size: 10.5px;
-    padding: 3px 8px;
+    font-size: 12px;
+    min-height: 44px;
+    padding: 6px 10px;
     border-radius: 6px;
     white-space: nowrap;
     flex-shrink: 0;

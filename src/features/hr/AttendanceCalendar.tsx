@@ -195,22 +195,10 @@ export default function AttendanceCalendar({
                 >
                   <ChevronRight size={16} />
                 </button>
-                {onRequestLeave && (
-                  <button
-                    type="button"
-                    className="hr-request-leave-btn hr-request-leave-mobile"
-                    onClick={() => onRequestLeave(date)}
-                    title={`Request leave for ${date}`}
-                  >
-                    Request leave
-                  </button>
-                )}
-                {ars && renderSubmitArsButton(false)}
               </div>
             ) : (
               <div className="hr-month-controls" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <h3>{monthFormatted}</h3>
-                {ars && renderSubmitArsButton(false)}
               </div>
             )}
           </div>
@@ -221,6 +209,21 @@ export default function AttendanceCalendar({
               </Button>
             )}
           </div>
+          {(onRequestLeave || ars) && (
+            <div className="hr-calendar-mobile-actions">
+              {onRequestLeave && (
+                <button
+                  type="button"
+                  className="hr-request-leave-btn hr-request-leave-mobile"
+                  onClick={() => onRequestLeave(date)}
+                  title={`Request leave for ${date}`}
+                >
+                  Request leave
+                </button>
+              )}
+              {ars && renderSubmitArsButton(false)}
+            </div>
+          )}
         </div>
 
         <div className="hr-personal-calendar-grid">

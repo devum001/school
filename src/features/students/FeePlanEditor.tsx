@@ -335,7 +335,7 @@ export default function FeePlanEditor({
             {value.transportActive && (
               <div className="fee-facility-fields">
                 <label className="field">
-                  Bus Fee for Selected Months (₹)
+                  Bus Fee (₹)
                   <input
                     aria-label="Bus fee (₹)"
                     type="text"
@@ -347,48 +347,11 @@ export default function FeePlanEditor({
                         {
                           tuitionFee: value.tuitionFee ?? value.totalFee,
                           transportFee: e.target.value,
-                          transportAnnualFee:
-                            (value.transportMonths ?? 12) === 12
-                              ? e.target.value
-                              : value.transportAnnualFee,
                         },
                         true,
                       )
                     }
                   />
-                </label>
-                <label className="field">
-                  Active Months (Mid-year join / stop)
-                  <select
-                    aria-label="Bus active months"
-                    value={value.transportMonths ?? 12}
-                    onChange={(e) => {
-                      const months = Number(e.target.value);
-                      const baseYearly = Number(
-                        value.transportAnnualFee || value.transportFee || 0,
-                      );
-                      const prorated =
-                        baseYearly > 0 ? String(Math.round((baseYearly * months) / 12)) : '';
-                      syncWithNewAmounts(
-                        {
-                          tuitionFee: value.tuitionFee ?? value.totalFee,
-                          transportMonths: months,
-                          transportAnnualFee:
-                            value.transportAnnualFee || value.transportFee || '',
-                          transportFee: prorated || value.transportFee,
-                        },
-                        true,
-                      );
-                    }}
-                  >
-                    {Array.from({ length: 12 }, (_, i) => 12 - i).map((m) => (
-                      <option key={m} value={m}>
-                        {m === 12
-                          ? 'Full academic year (12 months)'
-                          : `${m} month${m > 1 ? 's' : ''} (Pro-rated / Mid-year)`}
-                      </option>
-                    ))}
-                  </select>
                 </label>
                 <label className="field">
                   Bus Route / Stop (optional)
@@ -430,7 +393,7 @@ export default function FeePlanEditor({
             {value.hostelActive && (
               <div className="fee-facility-fields">
                 <label className="field">
-                  Hostel Fee for Selected Months (₹)
+                  Hostel Fee (₹)
                   <input
                     aria-label="Hostel fee (₹)"
                     type="text"
@@ -442,45 +405,11 @@ export default function FeePlanEditor({
                         {
                           tuitionFee: value.tuitionFee ?? value.totalFee,
                           hostelFee: e.target.value,
-                          hostelAnnualFee:
-                            (value.hostelMonths ?? 12) === 12
-                              ? e.target.value
-                              : value.hostelAnnualFee,
                         },
                         true,
                       )
                     }
                   />
-                </label>
-                <label className="field">
-                  Active Months (Mid-year join / leave)
-                  <select
-                    aria-label="Hostel active months"
-                    value={value.hostelMonths ?? 12}
-                    onChange={(e) => {
-                      const months = Number(e.target.value);
-                      const baseYearly = Number(value.hostelAnnualFee || value.hostelFee || 0);
-                      const prorated =
-                        baseYearly > 0 ? String(Math.round((baseYearly * months) / 12)) : '';
-                      syncWithNewAmounts(
-                        {
-                          tuitionFee: value.tuitionFee ?? value.totalFee,
-                          hostelMonths: months,
-                          hostelAnnualFee: value.hostelAnnualFee || value.hostelFee || '',
-                          hostelFee: prorated || value.hostelFee,
-                        },
-                        true,
-                      );
-                    }}
-                  >
-                    {Array.from({ length: 12 }, (_, i) => 12 - i).map((m) => (
-                      <option key={m} value={m}>
-                        {m === 12
-                          ? 'Full academic year (12 months)'
-                          : `${m} month${m > 1 ? 's' : ''} (Pro-rated / Mid-year)`}
-                      </option>
-                    ))}
-                  </select>
                 </label>
                 <label className="field">
                   Room / Hostel Block (optional)
@@ -508,13 +437,13 @@ export default function FeePlanEditor({
             </span>
             {value.transportActive && (
               <span>
-                + Bus ({value.transportMonths ?? 12}m):{' '}
+                + Bus:{' '}
                 <strong className="currency-cell">{money(busPaise)}</strong>
               </span>
             )}
             {value.hostelActive && (
               <span>
-                + Hostel ({value.hostelMonths ?? 12}m):{' '}
+                + Hostel:{' '}
                 <strong className="currency-cell">{money(hostelPaise)}</strong>
               </span>
             )}

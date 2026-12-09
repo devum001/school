@@ -134,6 +134,7 @@ function VerifiedSchool({ schoolId }: { schoolId: string }) {
     <SchoolContext.Provider value={context}>
       <AppShell
         overviewUrl="/overview"
+        teacherWorkspace={!access.owner && Boolean(status.selfTeaching)}
         visibleRoute={isNavVisible}
         school={{ name: schoolName, logo: profile?.school.logoDataUrl }}
         user={{ name: session.user.name, detail: session.user.email }}

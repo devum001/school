@@ -324,7 +324,7 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
                       : data?.punchOut
                         ? "Today's punch-in and punch-out are already recorded."
                         : data?.active
-                          ? 'Punch out when you leave. Your recorded times will appear on the right.'
+                          ? "Punch out when you leave. Check your recorded times in Today's Timeline."
                           : "We'll check your location and record your arrival securely."}
                   </p>
 
@@ -436,7 +436,7 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
                       : data?.punchOut
                         ? "Today's punch-in and punch-out are already recorded."
                         : data?.active
-                          ? 'Punch out when you leave. Your recorded times will appear on the right.'
+                          ? "Punch out when you leave. Check your recorded times in Today's Timeline."
                           : "We'll check your location and record your arrival securely."}
                   </p>
 

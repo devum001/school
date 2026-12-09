@@ -19,7 +19,7 @@ import {
   AppIcon,
 } from '../../components/ui/Primitives';
 import CalendarDateInput from '../../components/ui/CalendarDateInput';
-import { Calendar, CalendarDays, AlertCircle, ChevronLeft, ChevronRight, MoreHorizontal, Wallet, FileText } from 'lucide-react';
+import { Calendar, CalendarDays, AlertCircle, ChevronLeft, ChevronRight, Download, MoreHorizontal, Wallet, FileText } from 'lucide-react';
 import SectionNavigation from '../../components/shared/SectionNavigation';
 import type { IconName } from '../../components/ui/Primitives';
 const HR_NAV_ICONS: Record<string, IconName> = {
@@ -48,7 +48,19 @@ import { PaySalaryDialog, BulkPaySalaryDialog, getStaffAttendanceSummary, Attend
 import TeacherSalaryView from './TeacherSalaryView';
 import { HrForm } from './HrForms';
 import { formatCalendarDate, titleCase } from '../../lib/displayFormat';
+import { downloadTablePdf } from '../../lib/tablePdf';
 import './hr.css';
+
+const salaryPdfColumns = [
+  ['Staff member', 164],
+  ['Department', 122],
+  ['Salary', 90],
+  ['Net payout', 86],
+  ['Paid', 82],
+  ['Pending', 86],
+  ['Due date', 80],
+  ['Status', 76],
+] as const;
 
 function formatDueDate(isoDate?: string | null): string {
   if (!isoDate) return '—';
@@ -114,6 +126,7 @@ export default function LiveHrWorkspace({
       onMonthChange={onMonthChange}
       hideMonthCorner={hideMonthCorner}
       schoolWorkingDays={schoolWorkingDays}
+      schoolName={profile?.school.name}
     />
   );
 }
@@ -130,6 +143,7 @@ export function HrWorkspace({
   onMonthChange,
   hideMonthCorner = false,
   schoolWorkingDays,
+  schoolName = '',
 }: {
   liveSchoolId?: string;
   punchSchoolId?: string;
@@ -143,6 +157,7 @@ export function HrWorkspace({
   onMonthChange?: (month: string) => void;
   hideMonthCorner?: boolean;
   schoolWorkingDays?: number[];
+  schoolName?: string;
 }) {
   const today = useToday(),
     [internalMonth, setInternalMonth] = useState(today.slice(0, 7)),
@@ -375,6 +390,7 @@ export function HrWorkspace({
             dedicatedPunchPage={Boolean(punchSchoolId)}
             liveSchoolId={liveSchoolId}
             hideNavigation={hideNavigation}
+            schoolName={schoolName}
           />
         </LoadingOverlay>
       )}
@@ -404,6 +420,7 @@ function HrContent({
   dedicatedPunchPage,
   liveSchoolId,
   hideNavigation = false,
+  schoolName,
 }: {
   liveSchoolId?: string;
   dedicatedPunchPage: boolean;
@@ -416,9 +433,12 @@ function HrContent({
   reload: () => void;
   changeMonth: (month: string) => void;
   hideNavigation?: boolean;
+  schoolName: string;
 }) {
   void dedicatedPunchPage;
   const [openMenuStaffId, setOpenMenuStaffId] = useState<string | null>(null);
+  const [exportingSalaryPdf, setExportingSalaryPdf] = useState(false);
+  const [salaryPdfError, setSalaryPdfError] = useState('');
   const menuRef = useRef<HTMLDivElement>(null);
   const salaryExpensesTableWrapRef = useRef<HTMLDivElement>(null);
   const salaryExpensesTheadRef = useRef<HTMLTableSectionElement>(null);
@@ -665,6 +685,58 @@ function HrContent({
     if (salaryStatusFilter === 'all') return staffSalaryData;
     return staffSalaryData.filter((row) => getSalaryCategory(row) === salaryStatusFilter);
   }, [staffSalaryData, salaryStatusFilter, getSalaryCategory]);
+  const salaryDueDate = (row: (typeof staffSalaryData)[number]) =>
+    row.item?.dueDate || `${month}-05`;
+  const salaryRowStatus = (row: (typeof staffSalaryData)[number]) => {
+    if (!row.salaryConfig || row.configuredGross <= 0) return ['Setup pending', 'gray'] as const;
+    if (row.netSalary === 0) return ['No payment due', 'gray'] as const;
+    if (row.paidAmount > 0) {
+      return row.pendingAmount === 0 ? ['Paid', 'green'] as const : ['Partially paid', 'amber'] as const;
+    }
+    return row.pendingAmount > 0 && salaryDueDate(row) < data.today
+      ? ['Overdue', 'red'] as const
+      : ['Pending', 'amber'] as const;
+  };
+  const downloadSalaryPdf = async () => {
+    setExportingSalaryPdf(true);
+    setSalaryPdfError('');
+    try {
+      const scope = [
+        new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+          new Date(`${month}-01T00:00:00Z`),
+        ),
+        department ? titleCase(department) : 'All departments',
+        salaryStatusFilter === 'all' ? 'All staff' : titleCase(salaryStatusFilter.replaceAll('_', ' ')),
+      ].join(' · ');
+      await downloadTablePdf({
+        title: 'Salary Expenses',
+        schoolName,
+        scope,
+        rowLabel: 'staff',
+        columns: salaryPdfColumns,
+        rows: visibleSalaryRows.map((row) => {
+          const [status, tone] = salaryRowStatus(row);
+          return {
+            detail: row.staff.code,
+            values: [
+              titleCase(row.staff.name),
+              titleCase(row.staff.department) || '-',
+              rupees(row.configuredGross > 0 ? row.configuredGross : row.netSalary),
+              rupees(row.netSalary),
+              rupees(row.paidAmount),
+              rupees(row.pendingAmount),
+              tone === 'gray' ? '-' : formatDueDate(salaryDueDate(row)),
+              status,
+            ],
+          };
+        }),
+      }, `salary-expenses-${month}.pdf`);
+    } catch {
+      setSalaryPdfError('Could not download the salary expenses PDF. Please try again.');
+    } finally {
+      setExportingSalaryPdf(false);
+    }
+  };
   return (
     <>
       {tab === 'self' && !hideNavigation && (
@@ -778,7 +850,9 @@ function HrContent({
         />
       ) : (
         <Panel
-          className="hr-content"
+          className={tab === 'leaves' || (tab === 'self' && selfView === 'leave')
+            ? 'hr-content hr-personal-leave-panel'
+            : 'hr-content'}
         subtitle={
           tab === 'leaves'
             ? 'Apply for leaves, track approval status, and view ARS regularization requests.'
@@ -822,7 +896,7 @@ function HrContent({
         }
         action={
           tab === 'leaves' ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div className="hr-personal-leave-actions">
               <div
                 className="hr-leave-balance-compact-badge"
                 style={{
@@ -900,7 +974,7 @@ function HrContent({
                 Refresh requests
               </Button>
             ) : selfView === 'leave' ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div className="hr-personal-leave-actions">
                 <div
                   className="hr-leave-balance-compact-badge"
                   style={{
@@ -1068,6 +1142,16 @@ function HrContent({
                   Pay All Pending ({pendingStaffList.length})
                 </button>
               )}
+              {tab === 'salary' && (
+                <Button
+                  variant="secondary"
+                  disabled={exportingSalaryPdf || visibleSalaryRows.length === 0}
+                  onClick={downloadSalaryPdf}
+                >
+                  <Download size={15} aria-hidden="true" />
+                  {exportingSalaryPdf ? 'Preparing PDF…' : 'Download PDF'}
+                </Button>
+              )}
               {(tab === 'leave' || tab === 'ars') && (
                 <label className="field hr-inline-filter">
                   <span>Month</span>
@@ -1097,6 +1181,9 @@ function HrContent({
           )
         }
       >
+        {tab === 'salary' && salaryPdfError && (
+          <p role="alert" className="form-error">{salaryPdfError}</p>
+        )}
         {error && (
           <p role="alert" className="form-error">
             {error}
@@ -1197,42 +1284,16 @@ function HrContent({
                   const paid = row.paidAmount;
                   const pending = row.pendingAmount;
                   const net = row.netSalary;
-                  const hasSalarySetup = Boolean(salaryConfig && row.configuredGross > 0);
-                  const isNotSetup = !hasSalarySetup;
-                  const isZeroSalary = hasSalarySetup && net === 0;
-                  const isPaid = !isNotSetup && !isZeroSalary && pending === 0 && paid > 0;
-                  const isPartiallyPaid = !isNotSetup && paid > 0 && pending > 0;
-                  const isOverdue = !isNotSetup && !isZeroSalary && Boolean((item?.dueDate || `${month}-05`) < data.today && pending > 0);
+                  const [statusLabel, statusTone] = salaryRowStatus(row);
+                  const isNotSetup = statusLabel === 'Setup pending';
+                  const isZeroSalary = statusLabel === 'No payment due';
                   const attSummary = getStaffAttendanceSummary(p.id, month, data.today, data, item);
-
-                  const statusTone = isNotSetup
-                    ? 'gray'
-                    : isZeroSalary
-                    ? 'gray'
-                    : isPaid
-                    ? 'green'
-                    : isPartiallyPaid
-                    ? 'amber'
-                    : isOverdue
-                    ? 'red'
-                    : 'amber';
-                  const statusLabel = isNotSetup
-                    ? 'Setup pending'
-                    : isZeroSalary
-                    ? 'No payment due'
-                    : isPaid
-                    ? 'Paid'
-                    : isPartiallyPaid
-                    ? 'Partially paid'
-                    : isOverdue
-                    ? 'Overdue'
-                    : 'Pending';
 
                   const advObj = data.advanceBalances?.find((a) => a.staffId === p.id);
                   const advanceBalance = advObj?.balance ?? 0;
                   const advanceIssued = advObj?.issued ?? 0;
                   const hasAdvance = advanceIssued > 0 || (data.advances || []).some((a) => a.staffId === p.id);
-                  const rowDueDate = item?.dueDate ? formatDueDate(item.dueDate) : formatDueDate(`${month}-05`);
+                  const rowDueDate = formatDueDate(salaryDueDate(row));
 
                   const effectiveItem: HrPayroll = item ?? {
                     id: `draft-${p.id}`,

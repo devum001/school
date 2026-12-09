@@ -16,13 +16,11 @@ export interface FeePlanDraft {
   tuitionFee?: string;
   /** Bus / Transport service */
   transportActive?: boolean;
-  transportAnnualFee?: string;
   transportMonths?: number;
   transportFee?: string;
   transportRoute?: string;
   /** Hostel service */
   hostelActive?: boolean;
-  hostelAnnualFee?: string;
   hostelMonths?: number;
   hostelFee?: string;
   hostelRoom?: string;
@@ -78,12 +76,10 @@ export function feePlanDraft(plan?: FeePlanInput, defaultDueDate = ''): FeePlanD
         totalFee: String(plan.totalFee / 100),
         tuitionFee: String(plan.totalFee / 100),
         transportActive: false,
-        transportAnnualFee: '',
         transportMonths: 12,
         transportFee: '',
         transportRoute: '',
         hostelActive: false,
-        hostelAnnualFee: '',
         hostelMonths: 12,
         hostelFee: '',
         hostelRoom: '',
@@ -105,12 +101,10 @@ export function feePlanDraft(plan?: FeePlanInput, defaultDueDate = ''): FeePlanD
         totalFee: '',
         tuitionFee: '',
         transportActive: false,
-        transportAnnualFee: '',
         transportMonths: 12,
         transportFee: '',
         transportRoute: '',
         hostelActive: false,
-        hostelAnnualFee: '',
         hostelMonths: 12,
         hostelFee: '',
         hostelRoom: '',
@@ -156,18 +150,10 @@ export function feePlanDraftFromAccount(
     totalFee: String(netFeePaise / 100),
     tuitionFee: String(tuitionFeePaise / 100),
     transportActive: Boolean(acc.transportActive || transportFeePaise > 0),
-    transportAnnualFee:
-      transportFeePaise > 0 && transportMonths > 0
-        ? String(Math.round((transportFeePaise / 100) * (12 / transportMonths)))
-        : '',
     transportMonths: transportMonths || 12,
     transportFee: transportFeePaise > 0 ? String(transportFeePaise / 100) : '',
     transportRoute: acc.transportRoute ?? '',
     hostelActive: Boolean(acc.hostelActive || hostelFeePaise > 0),
-    hostelAnnualFee:
-      hostelFeePaise > 0 && hostelMonths > 0
-        ? String(Math.round((hostelFeePaise / 100) * (12 / hostelMonths)))
-        : '',
     hostelMonths: hostelMonths || 12,
     hostelFee: hostelFeePaise > 0 ? String(hostelFeePaise / 100) : '',
     hostelRoom: acc.hostelRoom ?? '',

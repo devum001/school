@@ -844,6 +844,49 @@
     min-width: 33px !important;
   }
 
+  .teacher-workspace .attendance-mobile-filters-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .teacher-workspace .attendance-mobile-filters-card > .filter-label:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .teacher-workspace .attendance-mobile-filters-card .filter-label > span:not(.calendar-date-control) {
+    display: block !important;
+    margin-bottom: 3px;
+    font-size: 11px;
+  }
+
+  .teacher-workspace .attendance-mobile-filters-card select,
+  .teacher-workspace .attendance-mobile-filters-card .calendar-date-control,
+  .teacher-workspace .attendance-mobile-filters-card .calendar-date-control > input[type='text'] {
+    height: 44px !important;
+  }
+
+  .teacher-workspace .student-attendance-card.card-expanded {
+    flex-wrap: wrap !important;
+  }
+
+  .teacher-workspace .student-attendance-card.card-expanded .card-options-grid {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    flex: 1 0 100% !important;
+    min-width: 0;
+    margin-top: 5px;
+  }
+
+  .teacher-workspace .student-attendance-card .card-option-btn {
+    min-width: 0 !important;
+    height: 44px !important;
+  }
+
+  .teacher-workspace .student-attendance-card .option-text {
+    font-size: 9px !important;
+    line-height: 1.1 !important;
+    white-space: normal !important;
+  }
+
   /* 6. Save Attendance Full-Width Button */
   .attendance-mobile-save-wrap {
     display: block !important;

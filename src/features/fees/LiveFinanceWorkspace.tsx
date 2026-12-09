@@ -4,7 +4,7 @@ import { orderedClasses, orderedSections } from '../../lib/schoolLabels';
 import { loadClassFilter, saveClassFilter } from '../../lib/filterPersistence';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { Download, RefreshCw } from 'lucide-react';
+import { Download } from 'lucide-react';
 import {
   AppIcon,
   Button,
@@ -30,7 +30,7 @@ import {
 } from '../../services/feeService';
 import { money } from '../../lib/config';
 import { formatCalendarDate, titleCase } from '../../lib/displayFormat';
-import { downloadCsv } from '../../lib/download';
+import { downloadStudentFeesPdf } from './studentFeesPdf';
 import FeeSetupDialog from './FeeSetupDialog';
 import FeeOpeningDialog from './FeeOpeningDialog';
 import FeeStudentLedger, { CollectPayment } from './FeeStudentLedger';
@@ -113,7 +113,6 @@ const LIVE_FINANCE_ICONS: Record<string, IconName> = {
 export default function LiveFinanceWorkspace() {
   const { schoolId, access } = useLiveSchool(),
     [params, setParams] = useSearchParams();
-  const [headerActions, setHeaderActions] = useState<React.ReactNode>(null);
   const canView = access.permissions.includes('fees.view'),
     payroll = access.permissions.includes('payroll.view');
   const tabs = [
@@ -133,7 +132,7 @@ export default function LiveFinanceWorkspace() {
   const state = useRemote(load);
   return (
     <div className="ledger-stack finance-workspace fee-workspace">
-      <PageHeading title="Finance" actions={headerActions} />
+      <PageHeading title="Finance" />
       <SectionNavigation
         label="Finance"
         items={tabs.map((t) => ({ id: t, label: t, icon: LIVE_FINANCE_ICONS[t] || 'fees' }))}
@@ -187,7 +186,6 @@ export default function LiveFinanceWorkspace() {
           permissions={access.permissions}
           payroll={payroll}
           tab={tab}
-          setHeaderActions={setHeaderActions}
           setTab={(value) =>
             setParams((previous) => {
               const next = new URLSearchParams(previous);
@@ -213,7 +211,6 @@ function FeeWorkspace({
   permissions,
   payroll,
   tab,
-  setHeaderActions,
   setTab,
   setYear: _setYear,
 }: {
@@ -222,7 +219,6 @@ function FeeWorkspace({
   permissions: readonly string[];
   payroll: boolean;
   tab: string;
-  setHeaderActions?: (actions: React.ReactNode) => void;
   setTab: (t: string) => void;
   setYear: (id: string) => void;
 }) {
@@ -351,9 +347,30 @@ function FeeWorkspace({
     data = state.data,
     can = (p: string) => permissions.includes(p),
     year = context.years.find((y) => y.id === context.yearId)!;
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfMessage, setPdfMessage] = useState('');
+  const handleDownloadPdf = async () => {
+    setExportingPdf(true);
+    setPdfMessage('');
+    try {
+      const downloaded = await downloadStudentFeesPdf(schoolId, context, {
+        yearId: context.yearId,
+        classId,
+        sectionId: classId ? sectionId : '',
+        search,
+        status,
+      });
+      if (!downloaded) setPdfMessage('No students match these filters.');
+    } catch {
+      setPdfMessage('Could not download the student fees PDF. Please try again.');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
   const reset = () => {
     setPage(1);
     setSelected(new Map());
+    setPdfMessage('');
   };
   const refresh = () => {
     overviewState.reload();
@@ -362,51 +379,6 @@ function FeeWorkspace({
     setVersion((v) => v + 1);
   };
 
-  useEffect(() => {
-    if (tab === 'Student Fees' && setHeaderActions) {
-      setHeaderActions(
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Button variant="secondary" onClick={refresh} title="Refresh student fees">
-            <RefreshCw size={15} />
-            Refresh
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={!data?.items.length}
-            onClick={() =>
-              downloadCsv(
-                'student-fees-page.csv',
-                [
-                  'Student',
-                  'Admission number',
-                  'Agreed fee INR',
-                  'Old dues INR',
-                  'Paid current year INR',
-                  'Outstanding INR',
-                  'Next due',
-                ],
-                (data?.items ?? []).map((r) => [
-                  r.name,
-                  r.code,
-                  r.net / 100,
-                  r.oldDues / 100,
-                  r.paid / 100,
-                  r.outstanding / 100,
-                  r.nextDue ? formatCalendarDate(r.nextDue) : '',
-                ]),
-              )
-            }
-          >
-            <Download size={15} />
-            Export page
-          </Button>
-        </div>
-      );
-      return () => setHeaderActions(null);
-    } else if (setHeaderActions) {
-      setHeaderActions(null);
-    }
-  }, [tab, setHeaderActions, data?.items]);
   if (student)
     return (
       <FeeStudentLedger
@@ -703,9 +675,19 @@ function FeeWorkspace({
                       <option value="former">Former students / no active enrollment</option>
                     </select>
                   </label>
+                  <Button
+                    className="fee-download-pdf"
+                    variant="secondary"
+                    disabled={exportingPdf}
+                    onClick={handleDownloadPdf}
+                  >
+                    <Download size={15} aria-hidden="true" />
+                    {exportingPdf ? 'Preparing PDF…' : 'Download PDF'}
+                  </Button>
                 </div>
               }
             >
+              {pdfMessage && <p role="status" className="form-error">{pdfMessage}</p>}
               {can('fees.manage') && year.status !== 'closed' && error && (
                 <div
                   role="alert"
@@ -891,17 +873,15 @@ function FeeWorkspace({
                                 return `${location.pathname}?${rp.toString()}`;
                               })(),
                             }).toString()}`}
-                            style={{ color: '#0f172a', textDecoration: 'none', fontWeight: 600 }}
+                            className="fee-student-name"
                             title="View student fee profile"
                           >
                             {titleCase(r.name)}
                           </Link>
-                          <small style={{ display: 'block', color: '#64748b', marginTop: '2px' }}>
-                            {r.code}
-                          </small>
-                          <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '12px', marginTop: '3px' }}>
-                            {classSectionLabel}
-                          </div>
+                          {r.guardianName && (
+                            <div className="fee-student-guardian">{titleCase(r.guardianName)}</div>
+                          )}
+                          <div className="fee-student-class">{classSectionLabel}</div>
                         </th>
                         <td>{r.configured ? money(r.net) : 'Not set'}</td>
                         <td>{money(r.oldDues)}</td>

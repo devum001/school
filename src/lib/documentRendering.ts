@@ -1,3 +1,4 @@
+import { canvasPdf } from './canvasPdf';
 import { imageArtworkBounds, fitArtwork } from './artwork';
 import { apiBaseUrl } from '../services/runtimeConfig';
 import type { GeneratedDocument, TemplateId } from '../types/ledger';
@@ -291,54 +292,7 @@ export async function documentPng(data: GeneratedDocument, width = 1600) {
   return (await renderDocumentCanvas(data, width)).toDataURL('image/png');
 }
 export async function documentPdf(data: GeneratedDocument): Promise<Blob> {
-  const canvas = await renderDocumentCanvas(data, 2480);
-  const jpeg = await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('Unable to create PDF.'))),
-      'image/jpeg',
-      0.99,
-    ),
-  );
-  const image = new Uint8Array(await jpeg.arrayBuffer()),
-    encoder = new TextEncoder(),
-    chunks: Uint8Array[] = [],
-    offsets: number[] = [0];
-  let offset = 0;
-  const push = (value: string | Uint8Array) => {
-    const bytes = typeof value === 'string' ? encoder.encode(value) : value;
-    chunks.push(bytes);
-    offset += bytes.length;
-  };
-  const object = (id: number, body: string) => {
-    offsets[id] = offset;
-    push(`${id} 0 obj\n${body}\nendobj\n`);
-  };
-  push('%PDF-1.4\n');
-  object(1, '<< /Type /Catalog /Pages 2 0 R >>');
-  object(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-  object(
-    3,
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Img 4 0 R >> >> /Contents 5 0 R >>',
-  );
-  offsets[4] = offset;
-  push(
-    `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.length} >>\nstream\n`,
-  );
-  push(image);
-  push('\nendstream\nendobj\n');
-  const content = 'q\n595 0 0 842 0 0 cm\n/Img Do\nQ';
-  object(5, `<< /Length ${encoder.encode(content).length} >>\nstream\n${content}\nendstream`);
-  const xref = offset;
-  push('xref\n0 6\n0000000000 65535 f \n');
-  for (let i = 1; i <= 5; i++) push(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
-  push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
-  const bytes = new Uint8Array(offset);
-  let position = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, position);
-    position += chunk.length;
-  }
-  return new Blob([bytes], { type: 'application/pdf' });
+  return canvasPdf([await renderDocumentCanvas(data, 2480)], 595, 842);
 }
 export async function downloadDocumentPdf(data: GeneratedDocument) {
   const blob = await documentPdf(data),

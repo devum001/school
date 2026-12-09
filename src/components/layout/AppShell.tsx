@@ -1,4 +1,5 @@
 import '../../styles/navigation.css';
+import './teacher-mobile.css';
 import { useToday } from '../../app/useToday';
 import { displayDate } from '../../lib/config';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
@@ -51,6 +52,13 @@ const navigation: Array<{ to: string; label: string; icon: IconName }> = [
   { to: '/academics', label: 'Test and Result', icon: 'document' },
 ];
 
+const teacherShortcuts: typeof navigation = [
+  { to: '/staff/punch', label: 'Punch', icon: 'user-check' },
+  { to: '/attendance', label: 'Attendance', icon: 'attendance' },
+  { to: '/staff/self', label: 'Salary', icon: 'wallet' },
+  { to: '/staff/leaves', label: 'Leaves & ARS', icon: 'document' },
+];
+
 function loadingMessageForRoute(pathname: string, search: string): string {
   const params = new URLSearchParams(search);
   if (pathname === '/' || pathname === '/overview') return 'Loading overview…';
@@ -97,6 +105,7 @@ export interface AppShellProps {
   extraNavigation?: ReactNode;
   children?: ReactNode;
   studentSearchUrl?: (query: string) => string;
+  teacherWorkspace?: boolean;
 }
 
 export default function AppShell({
@@ -111,10 +120,12 @@ export default function AppShell({
   extraNavigation,
   children,
   studentSearchUrl = (query) => `/students?q=${encodeURIComponent(query)}`,
+  teacherWorkspace = false,
 }: AppShellProps) {
   const schoolLogo = school.logo;
   const today = useToday();
   const [mobile, setMobile] = useState(false);
+  const mobileMenuRef = useRef<HTMLButtonElement>(null);
   const [help, setHelp] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -136,6 +147,7 @@ export default function AppShell({
 
   if (location.pathname !== prevPathname) {
     setPrevPathname(location.pathname);
+    setMobile(false);
     if (!isAutomated && !children) {
       setRouteLoading(true);
     }
@@ -181,17 +193,45 @@ export default function AppShell({
   ].find((n) => (n.to === '/' ? location.pathname === '/' : location.pathname.startsWith(n.to)));
 
   const loadingMessage = loadingMessageForRoute(location.pathname, location.search);
+  const shortcuts = teacherWorkspace ? teacherShortcuts.filter(({ to }) => visibleRoute(to)) : [];
+
+  useEffect(() => {
+    if (!teacherWorkspace || !mobile) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.querySelector('[role="dialog"]')) return;
+      setMobile(false);
+      mobileMenuRef.current?.focus();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [mobile, teacherWorkspace]);
 
   return (
-    <div className="app-shell">
+    <div className={teacherWorkspace ? 'app-shell teacher-workspace' : 'app-shell'}>
       {mobile && (
         <button
           className="sidebar-backdrop"
           aria-label="Close navigation"
-          onClick={() => setMobile(false)}
+          onClick={() => {
+            setMobile(false);
+            mobileMenuRef.current?.focus();
+          }}
         />
       )}
-      <aside className={`sidebar ${mobile ? 'mobile-open' : ''}`}>
+      <aside id="workspace-sidebar" className={`sidebar ${mobile ? 'mobile-open' : ''}`}>
+        {teacherWorkspace && (
+          <button
+            type="button"
+            className="icon-button teacher-drawer-close"
+            aria-label="Close teacher menu"
+            onClick={() => {
+              setMobile(false);
+              mobileMenuRef.current?.focus();
+            }}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        )}
         <Link to="/" className="brand" onClick={() => setMobile(false)}>
           <span className="brand-mark">
             <AppIcon name="graduation-cap" size={24} />
@@ -284,7 +324,13 @@ export default function AppShell({
           {extraNavigation}
         </nav>
         <div className="sidebar-bottom">
-          <button className="sidebar-user" onClick={() => navigate('/settings')}>
+          <button
+            className="sidebar-user"
+            onClick={() => {
+              setMobile(false);
+              navigate('/settings');
+            }}
+          >
             <Avatar name={user.avatarName ?? user.name} />
             <span>
               <strong>{user.name}</strong>
@@ -300,6 +346,9 @@ export default function AppShell({
             <button
               className="icon-button mobile-menu"
               aria-label="Open navigation"
+              aria-controls="workspace-sidebar"
+              aria-expanded={mobile}
+              ref={mobileMenuRef}
               onClick={() => setMobile(true)}
             >
               <Menu size={21} />
@@ -335,7 +384,7 @@ export default function AppShell({
             </Link>
           </div>
         </header>
-        <main>
+        <main className={shortcuts.length ? 'teacher-main-with-shortcuts' : undefined}>
           <WorkspaceLoadingBoundary routeLoading={routeLoading} defaultMessage={loadingMessage}>
             {children ?? <Outlet />}
           </WorkspaceLoadingBoundary>
@@ -351,6 +400,16 @@ export default function AppShell({
           </button>
         </footer>
       </div>
+      {shortcuts.length > 0 && (
+        <nav className="teacher-mobile-shortcuts" aria-label="Teacher shortcuts">
+          {shortcuts.map(({ to, label: name, icon }) => (
+            <NavLink key={to} to={to} end onClick={() => setMobile(false)}>
+              <AppIcon name={icon} size={19} aria-hidden="true" />
+              <span>{label(name)}</span>
+            </NavLink>
+          ))}
+        </nav>
+      )}
       <Modal
         open={help}
         onClose={() => setHelp(false)}

@@ -133,7 +133,7 @@ export default function FeeStudentLedger({
                       <span className="fee-summary-chip fee-chip-bus">
                         <Bus size={14} />
                         <span className="fee-chip-label">
-                          Bus ({a.transportMonths || 12}m{a.transportRoute ? ` · ${a.transportRoute}` : ''}):
+                          Bus{a.transportRoute ? ` (${a.transportRoute})` : ''}:
                         </span>
                         <strong className="fee-chip-val">{money(busPaise)}</strong>
                       </span>
@@ -142,7 +142,7 @@ export default function FeeStudentLedger({
                       <span className="fee-summary-chip fee-chip-hostel">
                         <Building2 size={14} />
                         <span className="fee-chip-label">
-                          Hostel ({a.hostelMonths || 12}m{a.hostelRoom ? ` · ${a.hostelRoom}` : ''}):
+                          Hostel{a.hostelRoom ? ` (${a.hostelRoom})` : ''}:
                         </span>
                         <strong className="fee-chip-val">{money(hostelPaise)}</strong>
                       </span>

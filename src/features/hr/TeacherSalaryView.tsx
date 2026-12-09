@@ -60,7 +60,7 @@ export default function TeacherSalaryView({
   const payrollItems = data.payroll.filter((p) => !person || p.staffId === person.id);
 
   return (
-    <div className="ledger-stack" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="ledger-stack teacher-salary-view" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* 1. Staff Salary Structure Panel */}
       <Panel
         title="Staff Salary Structure"
@@ -183,8 +183,8 @@ export default function TeacherSalaryView({
       <Panel
         title="Salary & payments (Monthly Payroll Breakdown)"
         action={
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className="teacher-salary-actions">
+            <label className="teacher-salary-month">
               <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--muted, #64748b)', whiteSpace: 'nowrap' }}>
                 Salary month
               </span>
@@ -206,7 +206,7 @@ export default function TeacherSalaryView({
                   if (e.target.value) onMonthChange(e.target.value);
                 }}
               />
-            </div>
+            </label>
             {can('payroll.manage') && onSalarySetup && (
               <Button onClick={onSalarySetup}>Salary setup</Button>
             )}
@@ -214,17 +214,17 @@ export default function TeacherSalaryView({
         }
       >
         <div style={{ marginBottom: '16px' }}>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Net salary</th>
-                  <th>Payment status</th>
-                  <th>Statement</th>
+          <div className="table-wrap teacher-salary-records">
+            <table role="table" aria-label="Salary payment statements">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Date</th>
+                  <th role="columnheader" scope="col">Net salary</th>
+                  <th role="columnheader" scope="col">Payment status</th>
+                  <th role="columnheader" scope="col">Statement</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {payrollItems.map((p) => {
                   const matchingPayments = (data.payments || []).filter(
                     (pmt) =>
@@ -248,16 +248,22 @@ export default function TeacherSalaryView({
                   }
 
                   return (
-                    <tr key={p.id}>
-                      <td>
+                    <tr key={p.id} role="row">
+                      <td role="cell" className="teacher-salary-date">
                         <div style={{ fontWeight: 600, color: '#0f172a' }}>{dateDisplay}</div>
                         <div style={{ fontSize: '11px', color: '#64748b' }}>Salary month: {p.month}</div>
                       </td>
-                      <td>{rupees(p.net)}</td>
-                      <td>{status}</td>
-                      <td>
+                      <td role="cell">
+                        <span className="teacher-salary-mobile-label" aria-hidden="true">Net salary</span>
+                        {rupees(p.net)}
+                      </td>
+                      <td role="cell">
+                        <span className="teacher-salary-mobile-label" aria-hidden="true">Payment status</span>
+                        {status}
+                      </td>
+                      <td role="cell" className="teacher-salary-statement">
                         <Button variant="ghost" onClick={() => onViewPayslip(p)}>
-                          View
+                          View statement
                         </Button>
                       </td>
                     </tr>

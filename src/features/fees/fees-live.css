@@ -315,6 +315,24 @@
   border-bottom: 1px solid #e2e8f0;
   font-size: 13px;
 }
+.fee-student-name {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.fee-student-guardian {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 400;
+  margin-top: 2px;
+}
+.fee-student-class {
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 3px;
+}
 .fee-row-actions {
   display: flex;
   gap: 8px;
@@ -694,7 +712,13 @@
   box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.15);
 }
 
-@media (max-width: 1180px) {
+.fee-student-header-filters .fee-download-pdf {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 36px;
+}
+
+@media (max-width: 1380px) {
   .fee-student-panel .panel-heading {
     flex-wrap: wrap !important;
     align-items: stretch;

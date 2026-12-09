@@ -1,0 +1,203 @@
+.teacher-workspace .teacher-mobile-shortcuts,
+.teacher-workspace .teacher-drawer-close,
+.teacher-salary-mobile-label {
+  display: none;
+}
+
+.teacher-salary-actions,
+.teacher-salary-month,
+.hr-personal-leave-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 800px), (orientation: landscape) and (max-height: 550px) {
+  .teacher-workspace .sidebar {
+    visibility: hidden;
+    z-index: 65;
+    max-width: calc(100vw - 32px);
+  }
+
+  .teacher-workspace .sidebar.mobile-open {
+    visibility: visible;
+  }
+
+  .teacher-workspace .sidebar-backdrop {
+    z-index: 60;
+  }
+
+  .teacher-workspace .teacher-drawer-close {
+    display: inline-flex;
+    align-self: flex-end;
+    justify-content: center;
+    align-items: center;
+    flex: 0 0 44px;
+    width: 44px;
+    color: inherit;
+  }
+
+  .teacher-workspace .topbar {
+    gap: 8px;
+  }
+
+  .teacher-workspace .topbar .breadcrumb {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .teacher-workspace .topbar .breadcrumb > span {
+    display: none;
+  }
+
+  .teacher-workspace .topbar .breadcrumb strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .teacher-workspace .topbar .mobile-menu,
+  .teacher-workspace .topbar .header-actions > a {
+    min-width: 44px;
+    min-height: 44px;
+    flex-shrink: 0;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .teacher-workspace .topbar .header-actions {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .teacher-workspace .topbar .session-signout {
+    min-height: 44px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+
+  .teacher-workspace .topbar .year-chip {
+    min-height: 44px;
+    max-width: 78px;
+    overflow: hidden;
+  }
+
+  .teacher-workspace .workspace main.teacher-main-with-shortcuts {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .teacher-workspace .teacher-mobile-shortcuts {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 55;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 5px max(8px, env(safe-area-inset-right, 0px))
+      calc(5px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+    background: var(--surface-panel, #fff);
+    border-top: 1px solid var(--border, #d7e2df);
+    box-shadow: 0 -4px 14px #12373b0d;
+  }
+
+  .teacher-mobile-shortcuts a {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 48px;
+    border-radius: 8px;
+    color: #395a59;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  .teacher-mobile-shortcuts a.active {
+    background: #e3f1eb;
+    color: #173f39;
+  }
+}
+
+@media (max-width: 768px), (orientation: landscape) and (max-height: 550px) {
+  .teacher-workspace .hr-personal-leave-panel > .panel-heading {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .teacher-workspace .hr-personal-leave-actions .button,
+  .teacher-workspace .teacher-salary-statement .button {
+    min-height: 44px;
+  }
+
+  .teacher-workspace .teacher-salary-view .panel-heading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .teacher-workspace .teacher-salary-month {
+    min-width: 0;
+    justify-content: space-between;
+  }
+
+  .teacher-workspace .teacher-salary-month input {
+    min-height: 44px;
+    max-width: 100%;
+    font-size: 16px !important;
+  }
+
+  .teacher-workspace .teacher-salary-records table,
+  .teacher-workspace .teacher-salary-records tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .teacher-workspace .teacher-salary-records thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .teacher-workspace .teacher-salary-records tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px;
+    margin-bottom: 8px;
+    border: 1px solid var(--border, #d7e2df);
+    border-radius: 12px;
+  }
+
+  .teacher-workspace .teacher-salary-records td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .teacher-workspace .teacher-salary-mobile-label {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--muted, #64748b);
+    font-size: 11px;
+  }
+
+  .teacher-workspace .teacher-salary-date,
+  .teacher-workspace .teacher-salary-statement {
+    grid-column: 1 / -1;
+  }
+}

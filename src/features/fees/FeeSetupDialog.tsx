@@ -71,11 +71,9 @@ export default function FeeSetupDialog({
     [base, setBase] = useState(0),
     [transportActive, setTransportActive] = useState(false),
     [transportFee, setTransportFee] = useState(0),
-    [transportMonths, setTransportMonths] = useState(12),
     [transportRoute, setTransportRoute] = useState(''),
     [hostelActive, setHostelActive] = useState(false),
     [hostelFee, setHostelFee] = useState(0),
-    [hostelMonths, setHostelMonths] = useState(12),
     [hostelRoom, setHostelRoom] = useState(''),
     [discount, setDiscount] = useState(0),
     [scholarship, setScholarship] = useState(0),
@@ -240,11 +238,9 @@ export default function FeeSetupDialog({
                         tuitionFee: base,
                         transportActive,
                         transportFee: transportActive ? transportFee : 0,
-                        transportMonths: transportActive ? transportMonths : 0,
                         transportRoute: transportActive ? transportRoute : '',
                         hostelActive,
                         hostelFee: hostelActive ? hostelFee : 0,
-                        hostelMonths: hostelActive ? hostelMonths : 0,
                         hostelRoom: hostelActive ? hostelRoom : '',
                         concession: discount,
                         scholarship,
@@ -323,21 +319,6 @@ export default function FeeSetupDialog({
                         onChange={setTransportFee}
                       />
                       <label className="field">
-                        Active months (Mid-year join / stop)
-                        <select
-                          value={transportMonths}
-                          onChange={(e) => setTransportMonths(Number(e.target.value))}
-                        >
-                          {Array.from({ length: 12 }, (_, i) => 12 - i).map((m) => (
-                            <option key={m} value={m}>
-                              {m === 12
-                                ? 'Full year (12 months)'
-                                : `${m} month${m > 1 ? 's' : ''} (Mid-year)`}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="field">
                         Bus route / stop (optional)
                         <input
                           value={transportRoute}
@@ -367,21 +348,6 @@ export default function FeeSetupDialog({
                         value={hostelFee}
                         onChange={setHostelFee}
                       />
-                      <label className="field">
-                        Active months (Mid-year join / leave)
-                        <select
-                          value={hostelMonths}
-                          onChange={(e) => setHostelMonths(Number(e.target.value))}
-                        >
-                          {Array.from({ length: 12 }, (_, i) => 12 - i).map((m) => (
-                            <option key={m} value={m}>
-                              {m === 12
-                                ? 'Full year (12 months)'
-                                : `${m} month${m > 1 ? 's' : ''} (Mid-year)`}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
                       <label className="field">
                         Room / block (optional)
                         <input
@@ -702,37 +668,10 @@ export default function FeeSetupDialog({
                           {r.transportActive && (
                             <div className="fee-facility-fields">
                               <AmountField
-                                label="Bus fee for active months (₹)"
+                                label="Bus fee (₹)"
                                 value={r.transportFee ?? 0}
                                 onChange={(v) => updateBreakdown({ transportFee: v })}
                               />
-                              <label className="field">
-                                Active months (Reduce if student stops bus mid-year)
-                                <select
-                                  value={r.transportMonths || 12}
-                                  onChange={(e) => {
-                                    const m = Number(e.target.value);
-                                    const oldM = r.transportMonths || 12;
-                                    const currentBus = r.transportFee ?? 0;
-                                    const prorated =
-                                      currentBus > 0 && oldM > 0
-                                        ? Math.round((currentBus * m) / oldM / 100) * 100
-                                        : currentBus;
-                                    updateBreakdown({
-                                      transportMonths: m,
-                                      transportFee: prorated,
-                                    });
-                                  }}
-                                >
-                                  {Array.from({ length: 12 }, (_, i) => 12 - i).map((m) => (
-                                    <option key={m} value={m}>
-                                      {m === 12
-                                        ? 'Full year (12 months)'
-                                        : `${m} month${m > 1 ? 's' : ''} (Mid-year / Partial)`}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
                               <label className="field">
                                 Bus route / stop (optional)
                                 <input
@@ -767,37 +706,10 @@ export default function FeeSetupDialog({
                           {r.hostelActive && (
                             <div className="fee-facility-fields">
                               <AmountField
-                                label="Hostel fee for active months (₹)"
+                                label="Hostel fee (₹)"
                                 value={r.hostelFee ?? 0}
                                 onChange={(v) => updateBreakdown({ hostelFee: v })}
                               />
-                              <label className="field">
-                                Active months (Reduce if student leaves hostel mid-year)
-                                <select
-                                  value={r.hostelMonths || 12}
-                                  onChange={(e) => {
-                                    const m = Number(e.target.value);
-                                    const oldM = r.hostelMonths || 12;
-                                    const currentHostel = r.hostelFee ?? 0;
-                                    const prorated =
-                                      currentHostel > 0 && oldM > 0
-                                        ? Math.round((currentHostel * m) / oldM / 100) * 100
-                                        : currentHostel;
-                                    updateBreakdown({
-                                      hostelMonths: m,
-                                      hostelFee: prorated,
-                                    });
-                                  }}
-                                >
-                                  {Array.from({ length: 12 }, (_, i) => 12 - i).map((m) => (
-                                    <option key={m} value={m}>
-                                      {m === 12
-                                        ? 'Full year (12 months)'
-                                        : `${m} month${m > 1 ? 's' : ''} (Mid-year / Partial)`}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
                               <label className="field">
                                 Room / block (optional)
                                 <input

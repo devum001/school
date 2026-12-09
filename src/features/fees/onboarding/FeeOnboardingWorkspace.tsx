@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bus, Building2, ChevronDown } from 'lucide-react';
+import { Bus, Building2, CalendarDays, ChevronDown } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
 import { useFeedback } from '../../../app/useFeedback';
 import { getStickyViewportTop } from '../../../lib/stickyHeaderOffset';
 import {
   Button,
   EmptyState,
   LoadingOverlay,
+  Modal,
   Panel,
   PickerInput,
   SearchInput,
 } from '../../../components/ui/Primitives';
 import { communicationError } from '../../../lib/communication';
 import { money } from '../../../lib/config';
+import { formatCalendarDate, titleCase } from '../../../lib/displayFormat';
 import { previousYearOpeningRow } from '../../../lib/feePlanDraft';
 import { orderedClasses, orderedSections, sectionLabel } from '../../../lib/schoolLabels';
 import { loadClassFilter, saveClassFilter } from '../../../lib/filterPersistence';
@@ -29,12 +32,10 @@ type EditableRow = {
   student: FeeStudentRow;
   tuitionFee: string;
   transportActive: boolean;
-  transportAnnualFee: string;
   transportMonths: number;
   transportFee: string;
   transportRoute: string;
   hostelActive: boolean;
-  hostelAnnualFee: string;
   hostelMonths: number;
   hostelFee: string;
   hostelRoom: string;
@@ -58,6 +59,24 @@ const toPaise = (value: string) => {
   const num = Number(cleaned);
   return Number.isFinite(num) && num >= 0 ? Math.round(num * 100) : 0;
 };
+
+function DueDateButton({ count, onClick }: { count: number; onClick: () => void }) {
+  const label =
+    count === 1 ? 'Set due date for the remaining fee' : 'Set due dates for the installments';
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      className="fee-due-date-button"
+      aria-label={label}
+      title={label}
+      aria-haspopup="dialog"
+      onClick={onClick}
+    >
+      <CalendarDays size={15} aria-hidden="true" />
+    </Button>
+  );
+}
 
 function defaultDueDatesForCount(
   count: number,
@@ -101,16 +120,10 @@ function createRowFromStudent(item: FeeStudentRow, defaultDueDate: string): Edit
     student: item,
     tuitionFee: tuitionPaise > 0 ? String(tuitionPaise / 100) : '',
     transportActive: Boolean(acc?.transportActive || busPaise > 0),
-    transportAnnualFee:
-      busPaise > 0 && tMonths > 0 ? String(Math.round((busPaise / 100) * (12 / tMonths))) : '',
     transportMonths: tMonths,
     transportFee: busPaise > 0 ? String(busPaise / 100) : '',
     transportRoute: acc?.transportRoute ?? '',
     hostelActive: Boolean(acc?.hostelActive || hostelPaise > 0),
-    hostelAnnualFee:
-      hostelPaise > 0 && hMonths > 0
-        ? String(Math.round((hostelPaise / 100) * (12 / hMonths)))
-        : '',
     hostelMonths: hMonths,
     hostelFee: hostelPaise > 0 ? String(hostelPaise / 100) : '',
     hostelRoom: acc?.hostelRoom ?? '',
@@ -247,7 +260,7 @@ function FeeStickyTableHeader({
 
     const wrapRect = wrap.getBoundingClientRect();
     const table = wrap.querySelector('table');
-    const tableWidth = table ? table.offsetWidth : 1420;
+    const tableWidth = table ? table.offsetWidth : 1545;
     const ths = Array.from(thead.querySelectorAll('th'));
     const colWidths = ths.map((th) => th.getBoundingClientRect().width);
 
@@ -430,7 +443,7 @@ function FeeStickyTableHeader({
         <table
           style={{
             width: layout.tableWidth,
-            minWidth: 1420,
+            minWidth: 1545,
             tableLayout: 'fixed',
             borderCollapse: 'collapse',
           }}
@@ -456,12 +469,12 @@ function FeeStickyTableHeader({
               <th style={{ width: layout.colWidths[2] || 224 }}>Tuition Fee (₹)</th>
               <th style={{ width: layout.colWidths[3] || 218 }}>
                 <span className="fee-th-icon">
-                  <Bus size={14} /> Bus Service (₹ / Months)
+                  <Bus size={14} /> Bus Fee (₹)
                 </span>
               </th>
               <th style={{ width: layout.colWidths[4] || 218 }}>
                 <span className="fee-th-icon">
-                  <Building2 size={14} /> Hostel (₹ / Months)
+                  <Building2 size={14} /> Hostel Fee (₹)
                 </span>
               </th>
               <th style={{ width: layout.colWidths[5] || 224 }}>Concession (₹)</th>
@@ -470,7 +483,10 @@ function FeeStickyTableHeader({
               <th className="currency-cell" style={{ width: layout.colWidths[8] || 209 }}>
                 Final Fee
               </th>
-              <th style={{ width: layout.colWidths[9] || 98 }}>Actions</th>
+              <th className="currency-cell" style={{ width: layout.colWidths[9] || 125 }}>
+                Remaining Fee
+              </th>
+              <th style={{ width: layout.colWidths[10] || 98 }}>Actions</th>
             </tr>
           </thead>
         </table>
@@ -489,6 +505,7 @@ export default function FeeOnboardingWorkspace({
   permissions: readonly string[];
 }) {
   const notify = useFeedback();
+  const location = useLocation();
   const tableWrapRef = useRef<HTMLDivElement>(null);
   const theadRef = useRef<HTMLTableSectionElement>(null);
   const canApprove = permissions.includes('fees.approve');
@@ -539,16 +556,32 @@ export default function FeeOnboardingWorkspace({
   const [bulkTuition, setBulkTuition] = useState('');
   const [bulkBusMode, setBulkBusMode] = useState<'keep' | 'enable' | 'disable'>('keep');
   const [bulkBusFee, setBulkBusFee] = useState('');
-  const [bulkBusMonths, setBulkBusMonths] = useState(12);
   const [bulkHostelMode, setBulkHostelMode] = useState<'keep' | 'enable' | 'disable'>('keep');
   const [bulkHostelFee, setBulkHostelFee] = useState('');
-  const [bulkHostelMonths, setBulkHostelMonths] = useState(12);
   const [bulkDiscount, setBulkDiscount] = useState('');
   const [bulkOpeningPaid, setBulkOpeningPaid] = useState('');
   const [bulkInstallments, setBulkInstallments] = useState(1);
   const [bulkDueDates, setBulkDueDates] = useState<string[]>(() =>
     defaultDueDatesForCount(1, defaultDueDate),
   );
+  const [scheduleEditor, setScheduleEditor] = useState<{
+    studentId?: string;
+    name: string;
+    dates: string[];
+  } | null>(null);
+
+  const openSchedule = (row?: EditableRow) => {
+    const dates = row?.installmentDueDates ?? bulkDueDates;
+    setScheduleEditor({
+      studentId: row?.student.id,
+      name: row?.student.name ?? 'Selected students',
+      dates: defaultDueDatesForCount(
+        row?.installmentCount ?? bulkInstallments,
+        dates[0] || defaultDueDate,
+        dates,
+      ),
+    });
+  };
 
   const loadDirectory = useCallback(
     async (savedStudentIds?: Set<string>) => {
@@ -689,13 +722,8 @@ export default function FeeOnboardingWorkspace({
       }
       if (bulkBusMode === 'enable') {
         updated.transportActive = true;
-        updated.transportMonths = bulkBusMonths;
         if (bulkBusFee.trim() !== '') {
           updated.transportFee = bulkBusFee.trim();
-          updated.transportAnnualFee =
-            bulkBusMonths === 12
-              ? bulkBusFee.trim()
-              : String(Math.round(Number(bulkBusFee) * (12 / bulkBusMonths)));
         }
       } else if (bulkBusMode === 'disable') {
         updated.transportActive = false;
@@ -703,13 +731,8 @@ export default function FeeOnboardingWorkspace({
       }
       if (bulkHostelMode === 'enable') {
         updated.hostelActive = true;
-        updated.hostelMonths = bulkHostelMonths;
         if (bulkHostelFee.trim() !== '') {
           updated.hostelFee = bulkHostelFee.trim();
-          updated.hostelAnnualFee =
-            bulkHostelMonths === 12
-              ? bulkHostelFee.trim()
-              : String(Math.round(Number(bulkHostelFee) * (12 / bulkHostelMonths)));
         }
       } else if (bulkHostelMode === 'disable') {
         updated.hostelActive = false;
@@ -965,31 +988,15 @@ export default function FeeOnboardingWorkspace({
                   <ChevronDown size={15} className="fee-setup-chevron" />
                 </div>
                 {bulkBusMode === 'enable' && (
-                  <>
-                    <input
-                      aria-label="Bulk bus fee"
-                      type="number"
-                      min={0}
-                      placeholder="Bus Fee (₹)"
-                      value={bulkBusFee}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => setBulkBusFee(e.target.value)}
-                    />
-                    <div className="fee-setup-select-wrapper">
-                      <select
-                        aria-label="Bulk bus months"
-                        value={bulkBusMonths}
-                        onChange={(e) => setBulkBusMonths(Number(e.target.value))}
-                      >
-                        {Array.from({ length: 12 }, (_, i) => 12 - i).map((m) => (
-                          <option key={m} value={m}>
-                            {m} mo
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown size={15} className="fee-setup-chevron" />
-                    </div>
-                  </>
+                  <input
+                    aria-label="Bulk bus fee"
+                    type="number"
+                    min={0}
+                    placeholder="Bus Fee (₹)"
+                    value={bulkBusFee}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setBulkBusFee(e.target.value)}
+                  />
                 )}
               </div>
             </label>
@@ -1016,31 +1023,15 @@ export default function FeeOnboardingWorkspace({
                   <ChevronDown size={15} className="fee-setup-chevron" />
                 </div>
                 {bulkHostelMode === 'enable' && (
-                  <>
-                    <input
-                      aria-label="Bulk hostel fee"
-                      type="number"
-                      min={0}
-                      placeholder="Hostel Fee (₹)"
-                      value={bulkHostelFee}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => setBulkHostelFee(e.target.value)}
-                    />
-                    <div className="fee-setup-select-wrapper">
-                      <select
-                        aria-label="Bulk hostel months"
-                        value={bulkHostelMonths}
-                        onChange={(e) => setBulkHostelMonths(Number(e.target.value))}
-                      >
-                        {Array.from({ length: 12 }, (_, i) => 12 - i).map((m) => (
-                          <option key={m} value={m}>
-                            {m} mo
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown size={15} className="fee-setup-chevron" />
-                    </div>
-                  </>
+                  <input
+                    aria-label="Bulk hostel fee"
+                    type="number"
+                    min={0}
+                    placeholder="Hostel Fee (₹)"
+                    value={bulkHostelFee}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setBulkHostelFee(e.target.value)}
+                  />
                 )}
               </div>
             </label>
@@ -1058,29 +1049,33 @@ export default function FeeOnboardingWorkspace({
               />
             </label>
 
-            <label className="fee-setup-field">
+            <div className="fee-setup-field">
               <span>Installments</span>
-              <div className="fee-setup-select-wrapper">
-                <select
-                  value={bulkInstallments}
-                  onChange={(e) => {
-                    const nextCount = Number(e.target.value);
-                    setBulkInstallments(nextCount);
-                    setBulkDueDates((prev) =>
-                      defaultDueDatesForCount(nextCount, prev[0] || defaultDueDate, prev),
-                    );
-                  }}
-                >
-                  <option value={1}>One Time (1)</option>
-                  <option value={2}>2 Installments</option>
-                  <option value={3}>3 Installments (Term-wise)</option>
-                  <option value={4}>4 Installments (Quarterly)</option>
-                  <option value={6}>6 Installments</option>
-                  <option value={12}>12 Installments (Monthly)</option>
-                </select>
-                <ChevronDown size={15} className="fee-setup-chevron" />
+              <div className="fee-schedule-line">
+                <div className="fee-setup-select-wrapper">
+                  <select
+                    aria-label="Bulk installment count"
+                    value={bulkInstallments}
+                    onChange={(e) => {
+                      const nextCount = Number(e.target.value);
+                      setBulkInstallments(nextCount);
+                      setBulkDueDates((prev) =>
+                        defaultDueDatesForCount(nextCount, prev[0] || defaultDueDate, prev),
+                      );
+                    }}
+                  >
+                    <option value={1}>One Time</option>
+                    <option value={2}>2 Installments</option>
+                    <option value={3}>3 Installments (Term-wise)</option>
+                    <option value={4}>4 Installments (Quarterly)</option>
+                    <option value={6}>6 Installments</option>
+                    <option value={12}>12 Installments (Monthly)</option>
+                  </select>
+                  <ChevronDown size={15} className="fee-setup-chevron" />
+                </div>
+                <DueDateButton count={bulkInstallments} onClick={() => openSchedule()} />
               </div>
-            </label>
+            </div>
 
             <label className="fee-setup-field">
               <span>Paid Now / Partial (₹)</span>
@@ -1110,36 +1105,6 @@ export default function FeeOnboardingWorkspace({
             </div>
           </div>
 
-          {bulkInstallments > 1 && (
-            <div className="fee-bulk-due-dates-bar" style={{ marginTop: 16 }}>
-              <span className="fee-bulk-due-dates-title">
-                Each Installment Due Date ({bulkInstallments} parts):
-              </span>
-              <div className="fee-bulk-due-dates-grid">
-                {Array.from({ length: bulkInstallments }, (_, idx) => (
-                  <label key={idx} className="field">
-                    <span>Installment {idx + 1} Due</span>
-                    <PickerInput
-                      aria-label={`Bulk installment ${idx + 1} due date`}
-                      type="date"
-                      value={bulkDueDates[idx] ?? defaultDueDate}
-                      onChange={(e) =>
-                        setBulkDueDates((prev) => {
-                          const next = defaultDueDatesForCount(
-                            bulkInstallments,
-                            prev[0] || defaultDueDate,
-                            prev,
-                          );
-                          next[idx] = e.target.value;
-                          return next;
-                        })
-                      }
-                    />
-                  </label>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
         )}
 
@@ -1181,18 +1146,19 @@ export default function FeeOnboardingWorkspace({
                       <th>Tuition Fee (₹)</th>
                       <th>
                         <span className="fee-th-icon">
-                          <Bus size={14} /> Bus Service (₹ / Months)
+                          <Bus size={14} /> Bus Fee (₹)
                         </span>
                       </th>
                       <th>
                         <span className="fee-th-icon">
-                          <Building2 size={14} /> Hostel (₹ / Months)
+                          <Building2 size={14} /> Hostel Fee (₹)
                         </span>
                       </th>
                       <th>Concession (₹)</th>
                       <th>Old Pending (₹)</th>
                       <th>Schedule &amp; Due Dates</th>
                       <th className="currency-cell">Final Fee</th>
+                      <th className="currency-cell">Remaining Fee</th>
                       <th>Actions</th>
                     </tr>
                   </thead>
@@ -1210,6 +1176,12 @@ export default function FeeOnboardingWorkspace({
                         tuitionP + busP + hostelP - discountP - scholP,
                       );
                       const totalPayablePaise = finalNetPaise + oldDueP;
+                      const recordedPaid = row.student.account?.installments.reduce(
+                        (sum, installment) => sum + installment.paid,
+                        0,
+                      ) ?? 0;
+                      const remainingFee =
+                        oldDueP + Math.max(0, finalNetPaise - toPaise(row.openingPaid) - recordedPaid);
                       return (
                         <tr key={id} className={row.dirty ? 'fee-row-dirty' : ''}>
                           <td>
@@ -1227,19 +1199,23 @@ export default function FeeOnboardingWorkspace({
                             />
                           </td>
                           <th scope="row">
-                            <strong>{row.student.name}</strong>
-                            <small>
-                              {row.student.guardianName && (
-                                <span style={{ display: 'block', color: 'var(--text, #334155)', fontWeight: 500 }}>
-                                  S/o {row.student.guardianName}
-                                </span>
-                              )}
-                              <span>Adm {row.student.code}</span>
-                              <span style={{ display: 'block', color: 'var(--muted, #64748b)' }}>
-                                {classNameFor(row.student.enrollment?.classId)}{' '}
-                                {sectionNameFor(row.student.enrollment?.sectionId)}
-                              </span>
-                            </small>
+                            <Link
+                              className="fee-student-name"
+                              to={`/students/${id}?${new URLSearchParams({
+                                year: context.yearId,
+                                tab: 'fees',
+                                returnTo: `${location.pathname}${location.search}`,
+                              })}`}
+                            >
+                              {titleCase(row.student.name)}
+                            </Link>
+                            {row.student.guardianName && (
+                              <div className="fee-student-guardian">{titleCase(row.student.guardianName)}</div>
+                            )}
+                            <div className="fee-student-class">
+                              {[classNameFor(row.student.enrollment?.classId),
+                                sectionNameFor(row.student.enrollment?.sectionId)].filter(Boolean).join(' · ')}
+                            </div>
                           </th>
 
                           <td>
@@ -1286,42 +1262,9 @@ export default function FeeOnboardingWorkspace({
                                       updateRow(id, (r) => ({
                                         ...r,
                                         transportFee: e.target.value,
-                                        transportAnnualFee:
-                                          r.transportMonths === 12
-                                            ? e.target.value
-                                            : r.transportAnnualFee,
                                       }))
                                     }
                                   />
-                                  <select
-                                    aria-label={`Bus months for ${row.student.name}`}
-                                    title="Active months (change if student joined or stopped bus mid-year)"
-                                    value={row.transportMonths}
-                                    onChange={(e) => {
-                                      const m = Number(e.target.value);
-                                      updateRow(id, (r) => {
-                                        const yearly = Number(
-                                          r.transportAnnualFee || r.transportFee || 0,
-                                        );
-                                        return {
-                                          ...r,
-                                          transportMonths: m,
-                                          transportAnnualFee:
-                                            r.transportAnnualFee || r.transportFee || '',
-                                          transportFee:
-                                            yearly > 0
-                                              ? String(Math.round((yearly * m) / 12))
-                                              : r.transportFee,
-                                        };
-                                      });
-                                    }}
-                                  >
-                                    {Array.from({ length: 12 }, (_, i) => 12 - i).map((m) => (
-                                      <option key={m} value={m}>
-                                        {m}m
-                                      </option>
-                                    ))}
-                                  </select>
                                 </div>
                               )}
                             </div>
@@ -1357,42 +1300,9 @@ export default function FeeOnboardingWorkspace({
                                       updateRow(id, (r) => ({
                                         ...r,
                                         hostelFee: e.target.value,
-                                        hostelAnnualFee:
-                                          r.hostelMonths === 12
-                                            ? e.target.value
-                                            : r.hostelAnnualFee,
                                       }))
                                     }
                                   />
-                                  <select
-                                    aria-label={`Hostel months for ${row.student.name}`}
-                                    title="Active months (change if student joined or left hostel mid-year)"
-                                    value={row.hostelMonths}
-                                    onChange={(e) => {
-                                      const m = Number(e.target.value);
-                                      updateRow(id, (r) => {
-                                        const yearly = Number(
-                                          r.hostelAnnualFee || r.hostelFee || 0,
-                                        );
-                                        return {
-                                          ...r,
-                                          hostelMonths: m,
-                                          hostelAnnualFee:
-                                            r.hostelAnnualFee || r.hostelFee || '',
-                                          hostelFee:
-                                            yearly > 0
-                                              ? String(Math.round((yearly * m) / 12))
-                                              : r.hostelFee,
-                                        };
-                                      });
-                                    }}
-                                  >
-                                    {Array.from({ length: 12 }, (_, i) => 12 - i).map((m) => (
-                                      <option key={m} value={m}>
-                                        {m}m
-                                      </option>
-                                    ))}
-                                  </select>
                                 </div>
                               )}
                             </div>
@@ -1438,89 +1348,54 @@ export default function FeeOnboardingWorkspace({
 
                           <td>
                             <div className="fee-cell-schedule">
-                              <select
-                                aria-label={`Installments for ${row.student.name}`}
-                                value={row.installmentCount}
-                                onChange={(e) => {
-                                  const nextCount = Number(e.target.value);
-                                  updateRow(id, (r) => {
-                                    const nextDates = defaultDueDatesForCount(
-                                      nextCount,
-                                      r.firstDueDate || defaultDueDate,
-                                      r.installmentDueDates,
-                                    );
-                                    return {
-                                      ...r,
-                                      installmentCount: nextCount,
-                                      installmentDueDates: nextDates,
-                                      firstDueDate: nextDates[0] || defaultDueDate,
-                                    };
-                                  });
-                                }}
-                              >
-                                <option value={1}>One Time (1)</option>
-                                <option value={2}>2 Parts</option>
-                                <option value={3}>3 Parts</option>
-                                <option value={4}>4 Parts</option>
-                                <option value={6}>6 Parts</option>
-                                <option value={12}>12 Parts</option>
-                              </select>
-
-                              {row.installmentCount === 1 ? (
-                                <div className="fee-cell-onetime-partial">
-                                  <input
-                                    aria-label={`One time paid now for ${row.student.name}`}
-                                    type="number"
-                                    min={0}
-                                    placeholder="Paid now ₹ (opt)"
-                                    title="Optional: enter amount paid now if student leaves a remaining balance on One Time fee"
-                                    value={row.openingPaid}
-                                    onFocus={(e) => e.target.select()}
-                                    onChange={(e) =>
-                                      updateRow(id, (r) => ({ ...r, openingPaid: e.target.value }))
-                                    }
-                                  />
-                                  {finalNetPaise > 0 &&
-                                    toPaise(row.openingPaid) > 0 &&
-                                    toPaise(row.openingPaid) < finalNetPaise && (
-                                      <small className="fee-partial-rem-note">
-                                        Pending: {money(finalNetPaise - toPaise(row.openingPaid))}
-                                      </small>
-                                    )}
-                                </div>
-                              ) : (
-                                <div className="fee-cell-due-list">
-                                  {Array.from({ length: row.installmentCount }, (_, idx) => (
-                                    <label key={idx} className="fee-cell-due-item">
-                                      <span>#{idx + 1}</span>
-                                      <PickerInput
-                                        aria-label={`Installment ${idx + 1} due date for ${row.student.name}`}
-                                        type="date"
-                                        value={
-                                          row.installmentDueDates[idx] ||
-                                          row.firstDueDate ||
-                                          defaultDueDate
-                                        }
-                                        onChange={(e) =>
-                                          updateRow(id, (r) => {
-                                            const nextDates = defaultDueDatesForCount(
-                                              r.installmentCount,
-                                              r.firstDueDate || defaultDueDate,
-                                              r.installmentDueDates,
-                                            );
-                                            nextDates[idx] = e.target.value;
-                                            return {
-                                              ...r,
-                                              installmentDueDates: nextDates,
-                                              firstDueDate: nextDates[0] || r.firstDueDate,
-                                            };
-                                          })
-                                        }
-                                      />
-                                    </label>
-                                  ))}
-                                </div>
+                              <div className="fee-schedule-line">
+                                <select
+                                  aria-label={`Installments for ${row.student.name}`}
+                                  value={row.installmentCount}
+                                  onChange={(e) => {
+                                    const nextCount = Number(e.target.value);
+                                    updateRow(id, (r) => {
+                                      const nextDates = defaultDueDatesForCount(
+                                        nextCount,
+                                        r.firstDueDate || defaultDueDate,
+                                        r.installmentDueDates,
+                                      );
+                                      return {
+                                        ...r,
+                                        installmentCount: nextCount,
+                                        installmentDueDates: nextDates,
+                                        firstDueDate: nextDates[0] || defaultDueDate,
+                                      };
+                                    });
+                                  }}
+                                >
+                                  <option value={1}>One Time</option>
+                                  <option value={2}>2 Parts</option>
+                                  <option value={3}>3 Parts</option>
+                                  <option value={4}>4 Parts</option>
+                                  <option value={6}>6 Parts</option>
+                                  <option value={12}>12 Parts</option>
+                                </select>
+                                <DueDateButton
+                                  count={row.installmentCount}
+                                  onClick={() => openSchedule(row)}
+                                />
+                              </div>
+                              {row.installmentCount === 1 && (
+                                <small>Due {formatCalendarDate(row.firstDueDate || defaultDueDate)}</small>
                               )}
+                              <input
+                                aria-label={`Amount already paid for ${row.student.name}`}
+                                type="number"
+                                min={0}
+                                placeholder="Paid now ₹ (opt)"
+                                title="Optional amount already paid before this fee was recorded"
+                                value={row.openingPaid}
+                                onFocus={(e) => e.target.select()}
+                                onChange={(e) =>
+                                  updateRow(id, (r) => ({ ...r, openingPaid: e.target.value }))
+                                }
+                              />
                             </div>
                           </td>
 
@@ -1533,6 +1408,12 @@ export default function FeeOnboardingWorkspace({
                                 {oldDueP > 0 ? `Old Due ${money(oldDueP)}` : ''}
                               </small>
                             )}
+                          </td>
+
+                          <td className="currency-cell">
+                            <strong title="Current-year balance plus old pending fees">
+                              {money(remainingFee)}
+                            </strong>
                           </td>
 
                           <td>
@@ -1579,6 +1460,62 @@ export default function FeeOnboardingWorkspace({
             </>
           )}
         </LoadingOverlay>
+        {scheduleEditor && (
+          <Modal
+            open
+            title={scheduleEditor.dates.length === 1 ? 'Remaining fee due date' : 'Installment due dates'}
+            description={`${scheduleEditor.name} · Current-year fee schedule`}
+            onClose={() => setScheduleEditor(null)}
+          >
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                const { studentId, dates } = scheduleEditor;
+                if (dates.some((date) => !date)) return;
+                if (studentId) {
+                  updateRow(studentId, (row) => ({
+                    ...row,
+                    firstDueDate: dates[0],
+                    installmentDueDates: dates,
+                  }));
+                } else {
+                  setBulkDueDates(dates);
+                }
+                setScheduleEditor(null);
+              }}
+            >
+              <div className="fee-due-date-fields">
+                {scheduleEditor.dates.map((date, index) => (
+                  <label className="field" key={index}>
+                    <span>{scheduleEditor.dates.length === 1 ? 'Due date' : `Installment ${index + 1}`}</span>
+                    <PickerInput
+                      type="date"
+                      required
+                      value={date}
+                      onChange={(event) => {
+                        const nextDate = event.target.value;
+                        setScheduleEditor((current) =>
+                          current && {
+                            ...current,
+                            dates: current.dates.map((value, i) => (i === index ? nextDate : value)),
+                          },
+                        );
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+              <footer className="modal-actions">
+                <Button type="button" variant="secondary" onClick={() => setScheduleEditor(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={scheduleEditor.dates.some((date) => !date)}>
+                  Apply {scheduleEditor.dates.length === 1 ? 'date' : 'dates'}
+                </Button>
+              </footer>
+            </form>
+          </Modal>
+        )}
       </Panel>
     </div>
   );
