@@ -374,6 +374,75 @@ export const platformService = {
       }),
     );
   },
+
+  async backups(signal?: AbortSignal): Promise<{
+    configured: boolean;
+    bucket: string;
+    retentionCount: number;
+    schedule: string;
+    items: Array<{
+      id: string;
+      createdAt: string;
+      trigger: 'manual' | 'scheduled';
+      status: 'verified';
+      dbSizeBytes: number;
+      uploadsSizeBytes: number;
+      hasUploads: boolean;
+      databaseName: string;
+    }>;
+  }> {
+    return (await apiService.request('/platform/backups', { signal })) as {
+      configured: boolean;
+      bucket: string;
+      retentionCount: number;
+      schedule: string;
+      items: Array<{
+        id: string;
+        createdAt: string;
+        trigger: 'manual' | 'scheduled';
+        status: 'verified';
+        dbSizeBytes: number;
+        uploadsSizeBytes: number;
+        hasUploads: boolean;
+        databaseName: string;
+      }>;
+    };
+  },
+
+  async runBackup() {
+    return (await apiService.request('/platform/backups/run', { method: 'POST' })) as {
+      snapshot: {
+        id: string;
+        createdAt: string;
+        trigger: 'manual' | 'scheduled';
+        status: 'verified';
+        dbSizeBytes: number;
+        uploadsSizeBytes: number;
+        hasUploads: boolean;
+        databaseName: string;
+      };
+    };
+  },
+
+  async backupDownloadUrl(id: string, file: 'db' | 'uploads'): Promise<{ url: string; filename: string }> {
+    return (await apiService.request(`/platform/backups/${encodeURIComponent(id)}/download-url?file=${file}`)) as {
+      url: string;
+      filename: string;
+    };
+  },
+
+  async restoreBackup(id: string, confirmText: string, includeUploads: boolean) {
+    return (await apiService.request(`/platform/backups/${encodeURIComponent(id)}/restore`, {
+      method: 'POST',
+      body: { confirmText, includeUploads },
+    })) as { restored: boolean; id: string };
+  },
+
+  async deleteBackup(id: string) {
+    return (await apiService.request(`/platform/backups/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    })) as { deleted: boolean };
+  },
 };
 
 export function platformError(error: unknown) {

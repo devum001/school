@@ -15,6 +15,7 @@ import { SchoolForm } from './PlatformForms';
 import PlatformOverview from './PlatformOverview';
 import PlatformSubscriptions from './PlatformSubscriptions';
 import PlatformAnnouncements from './PlatformAnnouncements';
+import PlatformBackups from './PlatformBackups';
 import PlatformSystemHealth from './PlatformSystemHealth';
 import SubscriptionModal from './SubscriptionModal';
 
@@ -37,7 +38,8 @@ export default function PlatformDashboard() {
           { id: 'Subscriptions', label: 'Subscriptions & Revenue', icon: 'wallet', to: '/platform?tab=Subscriptions' },
           { id: 'Announcements', label: 'Announcements', icon: 'notifications', to: '/platform?tab=Announcements' },
           { id: 'System Health', label: 'System Health', icon: 'settings', to: '/platform?tab=System%20Health' },
-                    { id: 'Activity', label: 'Activity', icon: 'security', to: '/platform?tab=Activity' },
+          { id: 'Backups', label: 'Backups', icon: 'security', to: '/platform?tab=Backups' },
+          { id: 'Activity', label: 'Activity', icon: 'security', to: '/platform?tab=Activity' },
           { id: 'My account', label: 'My account', icon: 'user-check', to: '/platform?tab=My%20account' },
         ]}
       />
@@ -51,6 +53,8 @@ export default function PlatformDashboard() {
         <PlatformAnnouncements />
       ) : tab === 'System Health' ? (
         <PlatformSystemHealth />
+      ) : tab === 'Backups' ? (
+        <PlatformBackups />
       ) : tab === 'Activity' ? (
         <PlatformActivity />
       ) : tab === 'My account' ? (
