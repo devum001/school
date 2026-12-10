@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { HrWorkspace } from '../../services/hrService';
-import { staffHoursSummary } from './staffHoursSummary';
+import { staffHoursSummary } from './staffHoursCalculations';
 type Day = HrWorkspace['attendance'][number];
 const day = (date: string, patch: Partial<Day> = {}): Day => ({
   id: date,

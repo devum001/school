@@ -1,6 +1,6 @@
 import type { HrWorkspace } from '../../services/hrService';
 import { formatCalendarDate } from '../../lib/displayFormat';
-import { staffHoursSummary } from './staffHoursSummary';
+import { staffHoursSummary } from './staffHoursCalculations';
 import './staff-hours-summary.css';
 
 const duration = (minutes: number) => {
