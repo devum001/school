@@ -1,0 +1,33 @@
+.teacher-schedule-fields {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #d5e2df;
+}
+.teacher-schedule-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+.teacher-schedule-days label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.teacher-schedule-day {
+  border: 1px solid #d5e2df;
+  border-radius: 12px;
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  min-width: 0;
+}
+.teacher-schedule-day legend {
+  font-weight: 600;
+  padding: 0 0.35rem;
+}
+.hr-day-status-short-hours,
+.hr-cal-day.short-hours,
+.hr-calendar-day.short-hours {
+  background: #ffedd5;
+  color: #9a3412;
+}

@@ -173,14 +173,20 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
     }
   };
 
-  const seconds = data?.punchIn
-    ? Math.max(
-        0,
-        Math.floor(
-          ((data.punchOut ? Date.parse(data.punchOut) : now) - Date.parse(data.punchIn)) / 1000,
-        ),
-      )
-    : 0;
+  const completedDay = !!data?.punchOut && !data?.state.allowed;
+  const seconds = data?.schedule.scheduleMode
+    ? (data.completedMinutes || 0) * 60 +
+      (data.active && data.sessionStartedAt
+        ? Math.max(0, Math.floor((now - Date.parse(data.sessionStartedAt)) / 1000))
+        : 0)
+    : data?.punchIn
+      ? Math.max(
+          0,
+          Math.floor(
+            ((data.punchOut ? Date.parse(data.punchOut) : now) - Date.parse(data.punchIn)) / 1000,
+          ),
+        )
+      : 0;
 
   const formatDurationHMS = (totalSeconds: number) => {
     if (!totalSeconds || totalSeconds < 0) return '00h 00m 00s';
@@ -250,7 +256,10 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
 
             <div className="punch-main-card-body">
               <div className="punch-main-col-left">
-                <p className="punch-main-date"><CalendarDays size={15} className="punch-date-icon" />{formatDateLong(now)}</p>
+                <p className="punch-main-date">
+                  <CalendarDays size={15} className="punch-date-icon" />
+                  {formatDateLong(now)}
+                </p>
                 <div className="punch-main-clock" aria-label="Current school time">
                   {formatTimeStr(now)}
                 </div>
@@ -259,7 +268,10 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
                 <div className="punch-badge-row">
                   {data?.punchOut ? (
                     <span className="punch-status-badge completed">
-                      <CheckCircle2 size={13} /> Day Completed
+                      <CheckCircle2 size={13} />{' '}
+                      {data.schedule.scheduleMode && !completedDay
+                        ? 'Session completed'
+                        : 'Day Completed'}
                     </span>
                   ) : data?.active ? (
                     <span className="punch-status-badge on-duty">
@@ -276,6 +288,15 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
                   )}
                 </div>
 
+                {data?.schedule.scheduleMode && (
+                  <p className="panel-note">
+                    {data.schedule.scheduleMode === 'flexible'
+                      ? 'Flexible hours'
+                      : `Your timing: ${data.schedule.start}–${data.schedule.end}`}{' '}
+                    · {(data.schedule.requiredMinutes || 0) / 60} hours required. Punch out for
+                    breaks and punch in for your next session.
+                  </p>
+                )}
                 {/* Large headline message */}
                 {/* Desktop Headline & Action (hidden on mobile) */}
                 <div className="punch-desktop-content">
@@ -286,7 +307,7 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
                         ? data.attendanceSource === 'admin'
                           ? 'Attendance recorded by admin'
                           : 'Attendance correction'
-                        : data?.punchOut
+                        : completedDay
                           ? "You're all set for today"
                           : data?.active
                             ? 'Finish your school day'
@@ -298,7 +319,7 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
                     <button className="punch-action-btn completed" disabled type="button">
                       On leave today
                     </button>
-                  ) : data?.punchOut ? (
+                  ) : completedDay ? (
                     <button className="punch-action-btn completed" disabled type="button">
                       Punch out <ArrowRight size={16} />
                     </button>
@@ -321,7 +342,7 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
                   <p className="punch-action-subtext">
                     {data?.state.code === 'HR_ON_LEAVE'
                       ? 'Your leave is approved for today. Punch in and punch out are disabled while on leave.'
-                      : data?.punchOut
+                      : completedDay
                         ? "Today's punch-in and punch-out are already recorded."
                         : data?.active
                           ? "Punch out when you leave. Check your recorded times in Today's Timeline."
@@ -332,9 +353,7 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
                     !data?.missedPunches?.length &&
                     data?.state.code !== 'HR_MISSED_PUNCH' &&
                     data?.state.reason &&
-                    !data?.punchOut && (
-                      <p className="punch-rule-warning">{data.state.reason}</p>
-                    )}
+                    !completedDay && <p className="punch-rule-warning">{data.state.reason}</p>}
                 </div>
 
                 {/* Mobile View Layout (matching user screenshot exactly, hidden on desktop) */}
@@ -399,7 +418,7 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
                   <div className="punch-mobile-duration-wrap">
                     <div className="punch-mobile-duration-label">Approved Duration</div>
                     <div className="punch-mobile-duration-val">
-                      {data?.attendanceClosed && !data.punchOut
+                      {data?.attendanceClosed && !data.punchOut && !data.schedule.scheduleMode
                         ? 'Not confirmed'
                         : formatDurationHMS(seconds)}
                     </div>
@@ -410,7 +429,7 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
                     <button className="punch-action-btn completed" disabled type="button">
                       On leave today
                     </button>
-                  ) : data?.punchOut ? (
+                  ) : completedDay ? (
                     <button className="punch-action-btn completed" disabled type="button">
                       Punch out <ArrowRight size={16} />
                     </button>
@@ -433,7 +452,7 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
                   <p className="punch-action-subtext">
                     {data?.state.code === 'HR_ON_LEAVE'
                       ? 'Your leave is approved for today. Punch in and punch out are disabled while on leave.'
-                      : data?.punchOut
+                      : completedDay
                         ? "Today's punch-in and punch-out are already recorded."
                         : data?.active
                           ? "Punch out when you leave. Check your recorded times in Today's Timeline."
@@ -444,9 +463,7 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
                     !data?.missedPunches?.length &&
                     data?.state.code !== 'HR_MISSED_PUNCH' &&
                     data?.state.reason &&
-                    !data?.punchOut && (
-                      <p className="punch-rule-warning">{data.state.reason}</p>
-                    )}
+                    !completedDay && <p className="punch-rule-warning">{data.state.reason}</p>}
                 </div>
               </div>
 
@@ -501,7 +518,11 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
                   disabled={!!busy || !data}
                   onClick={() => void act(false)}
                 >
-                  {busy === 'location' ? 'Locating…' : reading ? 'Check again' : 'Check my location'}
+                  {busy === 'location'
+                    ? 'Locating…'
+                    : reading
+                      ? 'Check again'
+                      : 'Check my location'}
                 </button>
               </div>
 
@@ -524,7 +545,10 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
 
         {/* Right Column: Today's Timeline / Attendance Log */}
         <div className="punch-right-column">
-          <section className="punch-timeline-card" aria-label="Today's Timeline and recorded duration">
+          <section
+            className="punch-timeline-card"
+            aria-label="Today's Timeline and recorded duration"
+          >
             <div className="punch-timeline-header">
               <h3 className="punch-timeline-title">Today's Timeline</h3>
               <span className="punch-timeline-subtitle">Attendance Log</span>
@@ -575,7 +599,9 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
             <div className="punch-timeline-duration-wrap">
               <div className="punch-duration-label">Approved Duration</div>
               <div className="punch-duration-val">
-                {data?.attendanceClosed && !data.punchOut ? 'Not confirmed' : formatDurationHMS(seconds)}
+                {data?.attendanceClosed && !data.punchOut && !data.schedule.scheduleMode
+                  ? 'Not confirmed'
+                  : formatDurationHMS(seconds)}
               </div>
             </div>
           </section>
@@ -599,9 +625,13 @@ function PunchPage({ schoolId, schoolName }: { schoolId: string; schoolName: str
 
       {error && (
         <div role="alert" className="punch-error">
-          <strong>{feedback && !feedback.ok ? feedback.title : 'We couldn’t confirm this action'}</strong>
+          <strong>
+            {feedback && !feedback.ok ? feedback.title : 'We couldn’t confirm this action'}
+          </strong>
           <p>{error}</p>
-          <span>Your attendance has not been confirmed. Check the status above before retrying.</span>
+          <span>
+            Your attendance has not been confirmed. Check the status above before retrying.
+          </span>
         </div>
       )}
     </div>

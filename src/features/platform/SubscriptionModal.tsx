@@ -46,10 +46,10 @@ export default function SubscriptionModal({ school, onClose, onSaved }: Props) {
   };
 
   const [plan, setPlan] = useState<'starter' | 'pro' | 'enterprise' | 'none'>(
-    (currentSub.plan as any) || 'starter'
+    currentSub.plan || 'starter'
   );
   const [status, setStatus] = useState<'active' | 'grace_period' | 'expired' | 'unsubscribed'>(
-    (currentSub.status as any) || 'active'
+    currentSub.status || 'active'
   );
   const [renewsAt, setRenewsAt] = useState<string>(
     currentSub.renewsAt ? currentSub.renewsAt.slice(0, 10) : ''
@@ -175,7 +175,7 @@ export default function SubscriptionModal({ school, onClose, onSaved }: Props) {
             Subscription Status
             <select
               value={status}
-              onChange={(e) => setStatus(e.target.value as any)}
+              onChange={(e) => setStatus(e.target.value as typeof status)}
             >
               <option value="active">Active (Full paid access)</option>
               <option value="grace_period">Grace Period (Renewal warning)</option>

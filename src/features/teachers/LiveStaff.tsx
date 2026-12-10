@@ -1,3 +1,5 @@
+import TeacherScheduleFields from './TeacherScheduleFields';
+import { scheduleDraft } from '../../services/teacherScheduleTypes';
 import { useDebouncedValue } from '../../app/useDebouncedValue';
 import { attendanceOptions } from '../../lib/attendanceOptions';
 import AttendanceStatus from '../../components/shared/AttendanceStatus';
@@ -472,6 +474,7 @@ export function StaffEditor({
 }) {
   const today = useToday();
   const [initial] = useState(() => ({
+    attendanceSchedule: scheduleDraft(person?.attendanceSchedules, today, !!person),
     photoDataUrl: person?.photoDataUrl ?? '',
     code: person?.code ?? '',
     name: person?.name ?? '',
@@ -527,6 +530,12 @@ export function StaffEditor({
                 ],
                 person,
                 draft.photoDataUrl,
+                draft.teaching &&
+                  ((!person && draft.attendanceSchedule.mode !== 'regular') ||
+                    JSON.stringify(draft.attendanceSchedule) !==
+                      JSON.stringify(initial.attendanceSchedule))
+                  ? draft.attendanceSchedule
+                  : undefined,
               );
               guard.complete(() => saved(result));
             } catch (cause) {
@@ -615,11 +624,33 @@ export function StaffEditor({
             <StaffContactFields
               value={draft}
               onChange={(values) =>
-                setDraft({ ...draft, ...values, qualification: values.qualification ?? '' })
+                setDraft({
+                  ...draft,
+                  ...values,
+                  qualification: values.qualification ?? '',
+                  ...(!person && values.joinedOn !== draft.joinedOn
+                    ? {
+                        attendanceSchedule: {
+                          ...draft.attendanceSchedule,
+                          effectiveFrom: values.joinedOn,
+                        },
+                      }
+                    : {}),
+                })
               }
               today={today}
               qualificationLimit={120}
             />
+            {draft.teaching && (
+              <TeacherScheduleFields
+                value={draft.attendanceSchedule}
+                minimum={
+                  person ? scheduleDraft(undefined, today, true).effectiveFrom : draft.joinedOn
+                }
+                existing={!!person}
+                onChange={(attendanceSchedule) => setDraft({ ...draft, attendanceSchedule })}
+              />
+            )}
             {error && (
               <p role="alert" className="form-error">
                 {error}

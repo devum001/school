@@ -1,0 +1,111 @@
+.staff-hours-summary {
+  border: 1px solid #dbe5e1;
+  border-radius: 16px;
+  padding: 20px;
+  background: #fff;
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: #193b3b;
+}
+.staff-hours-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.staff-hours-heading h3 {
+  margin: 0;
+}
+.staff-hours-heading > span,
+.staff-hours-description,
+.staff-hours-notes {
+  font-size: 13px;
+  color: #52666a;
+  line-height: 1.5;
+}
+.staff-hours-total {
+  margin: 16px 0 8px;
+  font-size: 18px;
+}
+.staff-hours-total strong {
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.staff-hours-total.has-shortage,
+.staff-hours-short {
+  color: #87420c;
+}
+.staff-hours-short {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.staff-hours-description {
+  margin: 0;
+}
+.staff-hours-notes p {
+  margin: 10px 0 0;
+}
+.staff-hours-daily {
+  border-top: 1px solid #e2e8e5;
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.staff-hours-daily summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.staff-hours-date {
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  text-decoration: underline;
+  color: #176350;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.staff-hours-daily td small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .staff-hours-summary {
+    padding: 14px;
+  }
+  .staff-hours-daily table {
+    min-width: 0;
+    width: 100%;
+  }
+  .staff-hours-daily thead {
+    display: none;
+  }
+  .staff-hours-daily tbody,
+  .staff-hours-daily table {
+    display: block;
+  }
+  .staff-hours-daily tr {
+    display: grid;
+    height: auto;
+    grid-template-columns: 1fr 1fr;
+    padding: 8px 0;
+    border-bottom: 1px solid #e2e8e5;
+  }
+  .staff-hours-daily td {
+    padding: 6px 8px;
+    border: 0;
+  }
+  .staff-hours-daily td:first-child,
+  .staff-hours-daily td:last-child {
+    grid-column: 1 / -1;
+  }
+  .staff-hours-daily td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    color: #52666a;
+    margin-bottom: 4px;
+  }
+}

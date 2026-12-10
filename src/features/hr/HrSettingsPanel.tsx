@@ -191,6 +191,7 @@ export default function HrSettingsPanel({
                 <Rule label="Absence reduces leave">
                   {settings.absenceReducesLeave ? 'Yes · one day per absence' : 'No'}
                 </Rule>
+                <Rule label="Policy changes">Absence changes apply from the next school-local date</Rule>
                 <Rule label="Approval">Administrator review required</Rule>
                 <Rule label="Holidays">{settings.holidays.length} configured</Rule>
               </dl>
@@ -396,8 +397,10 @@ function SettingsEditor({
                 <option value="yes">Yes — use one leave day per absence</option>
               </select>
               <small>
-                Applies to the calendar-year balance. Approved leave or an attendance correction
-                recalculates usage without counting a date twice. Salary approval remains separate.
+                Changes apply from tomorrow in the school’s timezone. Earlier dates keep their
+                previous rule, including existing deductions when this is turned off. Approved
+                leave or attendance corrections still recalculate the affected date without
+                counting it twice. Salary approval remains separate.
               </small>
             </label>
             <p className="panel-note">

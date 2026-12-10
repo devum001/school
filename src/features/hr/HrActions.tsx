@@ -153,7 +153,7 @@ export function AttendanceDialog({
     date,
     revision: day?.revision ?? 0,
     status:
-      day && ['present', 'late', 'half-day', 'absent'].includes(day.status)
+      day && ['present', 'late', 'half-day', 'short-hours', 'absent'].includes(day.status)
         ? day.status
         : 'present',
     decision: day?.decision === 'unpaid' ? 'unpaid' : 'paid',
@@ -175,7 +175,13 @@ export function AttendanceDialog({
         <SelectField
           label="Attendance"
           value={draft.status}
-          options={['present', 'late', 'half-day', 'absent']}
+          options={[
+            'present',
+            'late',
+            'half-day',
+            ...(day?.scheduleMode ? ['short-hours'] : []),
+            'absent',
+          ]}
           onChange={(status) => setDraft({ ...draft, status, decision: 'paid', unpaidUnits: 0 })}
         />
         <SelectField
@@ -289,7 +295,8 @@ export function LeaveDialog({
                   <strong>Available Paid Leave Balance:</strong> {remaining} day(s) remaining.
                   {remaining <= 0 && (
                     <div style={{ fontSize: '12px', marginTop: '2px' }}>
-                      Staff has exhausted their free leave quota. Selecting "Paid" may exceed their allowance unless approved as Unpaid (LWP).
+                      Staff has exhausted their free leave quota. Selecting "Paid" may exceed their
+                      allowance unless approved as Unpaid (LWP).
                     </div>
                   )}
                 </div>
@@ -393,7 +400,15 @@ export function Payslip({
       description={item.month + ' · ' + item.code + ' · ' + item.department}
       onClose={close}
     >
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', borderBottom: '1px solid #e5e7eb', paddingBottom: '12px' }}>
+      <div
+        style={{
+          display: 'flex',
+          gap: '8px',
+          marginBottom: '16px',
+          borderBottom: '1px solid #e5e7eb',
+          paddingBottom: '12px',
+        }}
+      >
         <Button
           variant={activeTab === 'slip' ? 'primary' : 'secondary'}
           onClick={() => setActiveTab('slip')}

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { SchoolContext } from '../live/schoolContext';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { HrAdapter, HrWorkspace } from '../../services/hrService';
@@ -8,7 +9,9 @@ import {
   cancellableLeaveOn,
   canRequestArs,
   pendingLeaveOn,
+  shortHoursLabel,
 } from './attendanceCalendarModel';
+import StaffHoursSummary from './StaffHoursSummary';
 import CancelLeaveDialog from './CancelLeaveDialog';
 import AttendanceDayDetail from './AttendanceDayDetail';
 import ArsRequestDialog from './ArsRequestDialog';
@@ -22,6 +25,7 @@ const legends = [
   ['leave', 'On leave'],
   ['absent', 'Absent'],
   ['half-day', 'Half day'],
+  ['short-hours', 'Short hours'],
   ['holiday', 'School holiday'],
   ['off', 'Weekly off'],
   ['invalid', 'Invalid'],
@@ -29,6 +33,8 @@ const legends = [
 
 function cellStatusLabel(state: string, holidayTitle?: string): string | null {
   switch (state) {
+    case 'short-hours':
+      return 'Short hours';
     case 'late':
       return 'Late';
     case 'leave':
@@ -53,14 +59,16 @@ function cellStatusLabel(state: string, holidayTitle?: string): string | null {
 }
 
 export default function AttendanceCalendar({
-  data,
+  data: workspace,
   month,
   onMonthChange,
   onRequestLeave,
   ars,
   hideMonthNavigation = false,
+  staffId,
 }: {
   data: HrWorkspace;
+  staffId?: string;
   month: string;
   label?: string;
   onMonthChange?: (month: string) => void;
@@ -68,6 +76,11 @@ export default function AttendanceCalendar({
   ars?: { adapter: HrAdapter; saved: () => void };
   hideMonthNavigation?: boolean;
 }) {
+  const calendarRef = useRef<HTMLDivElement>(null);
+  const calendar = useContext(SchoolContext)?.calendar;
+  const data = calendar?.data
+    ? { ...workspace, settings: { ...workspace.settings, holidays: calendar.data.holidays } }
+    : workspace;
   const [selected, setSelected] = useState(
     data.today.startsWith(month) ? data.today : `${month}-01`,
   );
@@ -87,7 +100,7 @@ export default function AttendanceCalendar({
   const date = selected.startsWith(month) ? selected : `${month}-01`;
   const day = data.attendance.find((d) => d.date === date);
   const status = attendanceLabel(date, data.today, day, data.leaves, data.settings);
-  const selectedHoliday = isDateHoliday(date, data.settings?.holidays);
+  const selectedHoliday = isDateHoliday(date, data.settings?.holidays, calendar?.titles);
   const requests = data.attendanceRequests ?? [];
   const pending = requests.some((r) => r.date === date && r.status === 'pending');
   const requestDay = data.attendance.find((d) => d.date === requestDate);
@@ -100,17 +113,17 @@ export default function AttendanceCalendar({
   }).format(new Date(Date.UTC(year, m - 1, 1)));
 
   const dateRecord = data.attendance.find((d) => d.date === date);
-  const dateEffectiveDay = dateRecord ?? (
-    ['half-day', 'invalid', 'absent'].includes(status)
+  const dateEffectiveDay =
+    dateRecord ??
+    (['half-day', 'invalid', 'absent'].includes(status)
       ? { date, status: status as 'half-day' | 'invalid' | 'absent' }
-      : undefined
-  );
+      : undefined);
   const canSubmitArs = Boolean(
-    ars && canRequestArs(dateEffectiveDay, data.today, requests, data.settings?.holidays)
+    ars && canRequestArs(dateEffectiveDay, data.today, requests, data.settings?.holidays),
   );
 
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(() =>
-    typeof document !== 'undefined' ? document.getElementById('hr-self-ars-portal-slot') : null
+    typeof document !== 'undefined' ? document.getElementById('hr-self-ars-portal-slot') : null,
   );
 
   useEffect(() => {
@@ -134,8 +147,8 @@ export default function AttendanceCalendar({
         canSubmitArs
           ? `Submit ARS for ${date}`
           : pending
-          ? 'ARS already pending for this date'
-          : 'Select an absent, half-day, or invalid date to submit ARS'
+            ? 'ARS already pending for this date'
+            : 'Select an absent, half-day, short-hours, or invalid date to submit ARS'
       }
     >
       Submit ARS
@@ -159,19 +172,41 @@ export default function AttendanceCalendar({
     onMonthChange?.(nextMonth);
   };
 
+  const personId = staffId || (data.staff.length === 1 ? data.staff[0].id : undefined);
   return (
     <div className="hr-personal-calendar-layout">
-      <div className="hr-personal-calendar-main">
+      {personId && (
+        <StaffHoursSummary
+          data={data}
+          month={month}
+          staffId={personId}
+          selectDate={(value) => {
+            setSelected(value);
+            calendarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+        />
+      )}
+      <div ref={calendarRef} className="hr-personal-calendar-main">
         <div className="hr-calendar-header">
           <div className="hr-calendar-month-heading">
             {!hideMonthNavigation && onMonthChange ? (
-              <div className="hr-month-controls" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div
+                className="hr-month-controls"
+                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+              >
                 <button
                   type="button"
                   className="button secondary hr-month-nav-btn hr-month-nav-desktop"
                   onClick={handlePrevMonth}
                   aria-label="Previous month"
-                  style={{ padding: '6px 8px', height: '36px', minWidth: '34px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  style={{
+                    padding: '6px 8px',
+                    height: '36px',
+                    minWidth: '34px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
                 >
                   <ChevronLeft size={16} />
                 </button>
@@ -191,20 +226,33 @@ export default function AttendanceCalendar({
                   className="button secondary hr-month-nav-btn hr-month-nav-desktop"
                   onClick={handleNextMonth}
                   aria-label="Next month"
-                  style={{ padding: '6px 8px', height: '36px', minWidth: '34px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  style={{
+                    padding: '6px 8px',
+                    height: '36px',
+                    minWidth: '34px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
                 >
                   <ChevronRight size={16} />
                 </button>
               </div>
             ) : (
-              <div className="hr-month-controls" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div
+                className="hr-month-controls"
+                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+              >
                 <h3>{monthFormatted}</h3>
               </div>
             )}
           </div>
           <div className="hr-calendar-actions">
             {onRequestLeave && (
-              <Button className="hr-request-leave-btn hr-request-leave-desktop" onClick={() => onRequestLeave?.(date)}>
+              <Button
+                className="hr-request-leave-btn hr-request-leave-desktop"
+                onClick={() => onRequestLeave?.(date)}
+              >
                 Request leave
               </Button>
             )}
@@ -229,7 +277,8 @@ export default function AttendanceCalendar({
         <div className="hr-personal-calendar-grid">
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, index) => {
             const dayOfWeek = index === 6 ? 0 : index + 1;
-            const isOff = data.settings?.workingDays && !data.settings.workingDays.includes(dayOfWeek);
+            const isOff =
+              data.settings?.workingDays && !data.settings.workingDays.includes(dayOfWeek);
             return (
               <span
                 className={`hr-calendar-weekday ${d === 'Sun' || isOff ? 'is-sunday' : ''}`}
@@ -250,15 +299,26 @@ export default function AttendanceCalendar({
             const pendingLeave = pendingLeaveOn(value, data.today, data.leaves);
             const dayOfWeek = new Date(Date.UTC(year, m - 1, i + 1)).getUTCDay();
             const isSunday = dayOfWeek === 0;
-            const holidayInfo = isDateHoliday(value, data.settings?.holidays);
-            const statusText = cellStatusLabel(state, holidayInfo.isHoliday ? holidayInfo.reason : undefined);
+            const holidayInfo = isDateHoliday(value, data.settings?.holidays, calendar?.titles);
+            const statusText = cellStatusLabel(
+              state,
+              holidayInfo.isHoliday ? holidayInfo.reason : undefined,
+            );
+            const shortfall = shortHoursLabel(record);
 
             return (
               <button
                 type="button"
                 key={value}
                 className={`hr-calendar-day hr-day-status-${state} ${isSunday ? 'is-sunday' : ''}`}
-                aria-label={`${formatCalendarDate(value)}: ${titleCase(state)}${pendingLeave ? ', leave requested' : ''}`}
+                aria-label={`${formatCalendarDate(value)}: ${titleCase(state)}${shortfall ? `, ${shortfall}` : ''}${pendingLeave ? ', leave requested' : ''}`}
+                title={[
+                  statusText,
+                  shortfall,
+                  record?.late && state !== 'late' ? 'Late arrival' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
                 aria-pressed={date === value}
                 aria-current={value === data.today ? 'date' : undefined}
                 onClick={() => {
@@ -267,6 +327,7 @@ export default function AttendanceCalendar({
               >
                 <strong>{i + 1}</strong>
                 {statusText && <small className="hr-day-label">{statusText}</small>}
+                {shortfall && <small className="hr-day-shortfall">{shortfall}</small>}
                 {pendingLeave && <span className="hr-pending-leave-dot" aria-hidden="true" />}
               </button>
             );

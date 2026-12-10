@@ -178,5 +178,5 @@ export function formatExportCell(column: string, value: string | number): string
  */
 export function autoCapitalizeName(value: string): string {
   if (!value) return '';
-  return value.replace(/(^|[\s\-])([a-z\u00E0-\u00FC])/g, (_, boundary, char) => boundary + char.toUpperCase());
+  return value.replace(/(^|[\s-])([a-z\u00E0-\u00FC])/g, (_, boundary, char) => boundary + char.toUpperCase());
 }

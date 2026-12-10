@@ -83,7 +83,7 @@ describe('installment completion and post-payment receipt balances', () => {
     const fields = Object.fromEntries(receipt.document!.fields.map((f) => [f.label, f.value]));
     expect(fields['Total fee']).toBe(money(2400000));
     expect(fields['Total paid after this payment']).toBe(money(900000));
-    expect(fields['Remaining amount']).toBe(money(1500000));
+    expect(fields['Outstanding amount']).toBe(money(1500000));
     expect(fields['Installment progress']).toBe('3 total · 1 paid · 2 remaining (1 part paid)');
     state = recordStudentPayment(state, {
       enrollmentId: row.enrollment.id,

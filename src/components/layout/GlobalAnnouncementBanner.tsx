@@ -46,7 +46,9 @@ function persistDismissedAnnouncement(id: string) {
     const current = getDismissedAnnouncements();
     current[id] = true;
     localStorage.setItem(DISMISSED_KEY, JSON.stringify(current));
-  } catch {}
+  } catch {
+    // Dismissal remains effective in memory when browser storage is unavailable.
+  }
 }
 
 export default function GlobalAnnouncementBanner({ schoolId }: Props) {

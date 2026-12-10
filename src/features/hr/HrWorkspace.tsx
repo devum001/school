@@ -498,11 +498,15 @@ function HrContent({
     outstandingAmount: number;
   } | null>(null);
 
+  const priorDueVisible = tab === 'salary' && month >= data.today.slice(0, 7);
+  const [previousPriorDueVisible, setPreviousPriorDueVisible] = useState(priorDueVisible);
+  if (previousPriorDueVisible !== priorDueVisible) {
+    setPreviousPriorDueVisible(priorDueVisible);
+    if (!priorDueVisible) setPriorMonthDue(null);
+  }
+
   useEffect(() => {
-    if (tab !== 'salary') {
-      setPriorMonthDue(null);
-      return;
-    }
+    if (!priorDueVisible) return;
     const currentCalMonth = data.today.slice(0, 7);
     if (month >= currentCalMonth) {
       const prevD = new Date(`${currentCalMonth}-01T12:00:00Z`);
@@ -555,10 +559,8 @@ function HrContent({
         })
         .catch(() => {});
       return () => abortCtrl.abort();
-    } else {
-      setPriorMonthDue(null);
     }
-  }, [tab, month, data.today, adapter, department, selectedStaff]);
+  }, [priorDueVisible, tab, month, data.today, adapter, department, selectedStaff]);
   const staff = data.staff.filter(
       (p) =>
         (!department || p.department === department) && (tab === 'salary' || tab === 'attendance' || !selectedStaff || p.id === selectedStaff),
@@ -577,7 +579,6 @@ function HrContent({
     },
     shared = { adapter, data, close, saved: reload };
   const punchRequest = useRef<{ kind: 'in' | 'out'; key: string } | null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const punch = async (kind: 'in' | 'out') => {
     if (busy) return;
     setBusy(true);
@@ -1109,7 +1110,7 @@ function HrContent({
                   <span>Status</span>
                   <select
                     value={salaryStatusFilter}
-                    onChange={(e) => setSalaryStatusFilter(e.target.value as any)}
+                    onChange={(e) => setSalaryStatusFilter(e.target.value as typeof salaryStatusFilter)}
                   >
                     <option value="all">All staff ({salaryStatusCounts.all})</option>
                     <option value="paid">Paid ({salaryStatusCounts.paid})</option>
@@ -1297,7 +1298,7 @@ function HrContent({
 
                   const effectiveItem: HrPayroll = item ?? {
                     id: `draft-${p.id}`,
-                    schoolId: (p as any).schoolId ?? '',
+                    schoolId: p.schoolId ?? '',
                     revision: 0,
                     staffId: p.id,
                     month,
@@ -1782,6 +1783,7 @@ function HrContent({
             <AttendanceCalendar
               month={month}
               label={action.staff.name}
+              staffId={action.staff.id}
               hideMonthNavigation
               data={{
                 ...data,
@@ -1852,6 +1854,8 @@ function HrContent({
         (liveSchoolId ? (
           <AttendanceTimeDialog
             {...shared}
+            canMarkLeave={can('leave.approve')}
+            canRepairInitialSchedule={can('staff.edit')}
             staff={action.staff}
             date={date}
             saved={(selected) => {
@@ -1934,7 +1938,7 @@ function HrContent({
                   message.includes('stale') ||
                   message.includes('HR_STALE');
                 if (isStale) {
-                  const updatedDraft: any = await adapter.save(
+                  const updatedDraft = await adapter.save(
                     `/staff/${currentItem.staffId}/payroll`,
                     {
                       month,
@@ -1943,7 +1947,7 @@ function HrContent({
                       advanceRecovery: currentItem.advanceRecovery || 0,
                       note: currentItem.note || 'Synced before approval',
                     },
-                  );
+                  ) as { id?: string; revision?: number } | null;
                   await adapter.save(`/payroll/${updatedDraft?.id || currentItem.id}/approve`, {
                     revision: updatedDraft?.revision ?? (currentItem.revision + 1),
                   });

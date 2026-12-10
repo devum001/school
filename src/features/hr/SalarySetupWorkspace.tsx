@@ -148,14 +148,16 @@ export default function SalarySetupWorkspace({
 
       setRowsById(map);
       setOrderedIds(ids);
-    } catch (err: any) {
-      setError(err?.message || 'Unable to load staff payroll data.');
+    } catch (err: unknown) {
+      setError((err as { message?: string } | null)?.message || 'Unable to load staff payroll data.');
     } finally {
       setLoading(false);
     }
   }, [adapter, currentMonth]);
 
   useEffect(() => {
+    // This effect starts the remote load; its synchronous state only exposes loading/error UI.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadData();
   }, [loadData]);
 
@@ -202,7 +204,7 @@ export default function SalarySetupWorkspace({
   }, [rowsById]);
 
   // Update a single field in a row
-  const updateRowField = (id: string, field: keyof SalaryRow, value: any) => {
+  const updateRowField = <K extends keyof SalaryRow,>(id: string, field: K, value: SalaryRow[K]) => {
     setRowsById((prev) => {
       const existing = prev[id];
       if (!existing) return prev;
@@ -278,11 +280,12 @@ export default function SalarySetupWorkspace({
 
       try {
         await doSave(targetMonth);
-      } catch (saveErr: any) {
+      } catch (saveErr: unknown) {
+        const failure = saveErr as { code?: string; message?: string } | null;
         if (
-          saveErr?.code === 'HR_LOCKED' ||
-          saveErr?.message?.includes('approved payroll') ||
-          saveErr?.message?.includes('HR_LOCKED')
+          failure?.code === 'HR_LOCKED' ||
+          failure?.message?.includes('approved payroll') ||
+          failure?.message?.includes('HR_LOCKED')
         ) {
           targetMonth = getNextMonth(targetMonth);
           await doSave(targetMonth);
@@ -320,8 +323,8 @@ export default function SalarySetupWorkspace({
         notify(`Salary setup saved for ${row.staff.name}`);
       }
       void loadData();
-    } catch (err: any) {
-      notify(err?.message || `Failed to save salary for ${row.staff.name}`);
+    } catch (err: unknown) {
+      notify((err as { message?: string } | null)?.message || `Failed to save salary for ${row.staff.name}`);
     } finally {
       setSavingId(null);
     }
@@ -370,11 +373,12 @@ export default function SalarySetupWorkspace({
 
         try {
           await doSave(targetMonth);
-        } catch (saveErr: any) {
+        } catch (saveErr: unknown) {
+          const failure = saveErr as { code?: string; message?: string } | null;
           if (
-            saveErr?.code === 'HR_LOCKED' ||
-            saveErr?.message?.includes('approved payroll') ||
-            saveErr?.message?.includes('HR_LOCKED')
+            failure?.code === 'HR_LOCKED' ||
+            failure?.message?.includes('approved payroll') ||
+            failure?.message?.includes('HR_LOCKED')
           ) {
             targetMonth = getNextMonth(targetMonth);
             await doSave(targetMonth);
@@ -458,7 +462,7 @@ export default function SalarySetupWorkspace({
                 <span>Status</span>
                 <select
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as any)}
+                  onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
                   aria-label="Filter by status"
                 >
                   <option value="all">All Staff ({totalStaffCount})</option>
@@ -531,7 +535,7 @@ export default function SalarySetupWorkspace({
                 <span>Attendance Mode</span>
                 <select
                   value={bulkAttendanceMode}
-                  onChange={(e) => setBulkAttendanceMode(e.target.value as any)}
+                  onChange={(e) => setBulkAttendanceMode(e.target.value as typeof bulkAttendanceMode)}
                 >
                   <option value="keep">Keep Current Method</option>
                   <option value="punch">Teacher Punch (GPS / Wi-Fi)</option>
@@ -731,7 +735,7 @@ export default function SalarySetupWorkspace({
                           <select
                             className="salary-inline-select"
                             value={row.attendanceMode}
-                            onChange={(e) => updateRowField(row.staff.id, 'attendanceMode', e.target.value)}
+                            onChange={(e) => updateRowField(row.staff.id, 'attendanceMode', e.target.value as SalaryRow['attendanceMode'])}
                             aria-label={`Attendance mode for ${row.staff.name}`}
                           >
                             <option value="punch">Teacher Punch (GPS)</option>

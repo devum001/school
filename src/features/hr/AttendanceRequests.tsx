@@ -1,3 +1,4 @@
+import { hoursText } from '../../services/teacherScheduleTypes';
 import { useState } from 'react';
 import { Clock } from 'lucide-react';
 import { Button, Badge } from '../../components/ui/Primitives';
@@ -7,8 +8,28 @@ import type { AttendanceRequest } from '../../services/attendanceTypes';
 import type { HrAdapter, HrStaff } from '../../services/hrService';
 import { formatCalendarDate, titleCase } from '../../lib/displayFormat';
 import './staff-attendance.css';
+const periodLabel = (period: string) =>
+  ({
+    'full-day': 'Full day',
+    'first-half': 'Half day · first half',
+    'second-half': 'Half day · second half',
+  })[period] ?? titleCase(period);
 const outcome = (r: AttendanceRequest) =>
-  titleCase(r.requestedPeriod ?? (r.requestedStatus === 'present' ? 'Full day' : 'First half'));
+  r.requestedMinutes != null
+    ? `${hoursText(r.requestedMinutes)}${r.requestedPeriod && r.requestedPeriod !== 'full-day' ? ` · ${periodLabel(r.requestedPeriod)}` : ''}`
+    : periodLabel(
+        r.requestedPeriod ?? (r.requestedStatus === 'present' ? 'full-day' : 'first-half'),
+      );
+const acceptedOutcome = (r: AttendanceRequest) =>
+  r.acceptedMinutes != null
+    ? `${hoursText(r.acceptedMinutes)} · ${r.acceptedStatus === 'half-day' ? 'Half day' : r.acceptedStatus === 'short-hours' ? 'Short hours' : 'Full day'}`
+    : r.acceptedPeriod
+      ? periodLabel(r.acceptedPeriod)
+      : r.acceptedStatus === 'half-day'
+        ? 'Half day'
+        : r.acceptedStatus === 'present'
+          ? 'Full day'
+          : 'Attendance approved';
 export default function AttendanceRequests({
   requests,
   staff = [],
@@ -40,8 +61,8 @@ export default function AttendanceRequests({
           <div>
             <h3>Attendance requests (ARS)</h3>
             <p>
-              Review the requested attendance period. Approval updates the day and its working
-              hours.
+              Review the request and choose the attendance period to approve. The approved period
+              determines the corrected status and hours.
             </p>
           </div>
           <Button variant="secondary" onClick={saved}>
@@ -121,8 +142,18 @@ export default function AttendanceRequests({
                         Review request
                       </Button>
                     ) : (
-                      r.reviewNote ||
-                      (r.status === 'pending' ? 'Awaiting administrator' : 'No comment')
+                      <>
+                        {r.status === 'approved' && <strong>{acceptedOutcome(r)}</strong>}
+                        {r.payrollPreserved && (
+                          <small className="attendance-request-sub">
+                            Approved salary unchanged
+                          </small>
+                        )}
+                        <small className="attendance-request-sub">
+                          {r.reviewNote ||
+                            (r.status === 'pending' ? 'Awaiting administrator' : 'No comment')}
+                        </small>
+                      </>
                     )}
                   </td>
                 </tr>
@@ -155,17 +186,45 @@ function ReviewDialog({
   saved: () => void;
 }) {
   const [status, setStatus] = useState('approved'),
-    [reviewNote, setNote] = useState('');
+    [reviewNote, setNote] = useState(''),
+    [acceptedPeriod, setAcceptedPeriod] = useState(item.scheduleMode ? 'full-day' : ''),
+    [acceptedHours, setAcceptedHours] = useState(''),
+    [acceptedExtraMinutes, setAcceptedExtraMinutes] = useState('0');
   return (
     <HrForm
       title="Review attendance request"
       description={`${formatCalendarDate(item.date)} · ${outcome(item)}`}
       submitLabel="Save decision"
+      submitDisabled={
+        status === 'approved' && (item.scheduleMode ? !acceptedHours : !acceptedPeriod)
+      }
       close={close}
       submit={async () => {
+        const acceptedMinutes = Number(acceptedHours) * 60 + Number(acceptedExtraMinutes);
+        if (
+          status === 'approved' &&
+          item.scheduleMode &&
+          (!Number.isInteger(acceptedMinutes) ||
+            acceptedMinutes < 1 ||
+            acceptedMinutes > (item.requiredMinutes || 0))
+        )
+          throw new Error('Enter the actual hours and minutes, up to the daily target.');
         await adapter.save(
           `/attendance-requests/${item.dayId}`,
-          { revision: item.revision, requestKey: item.requestKey, status, reviewNote },
+          {
+            revision: item.revision,
+            requestKey: item.requestKey,
+            status,
+            reviewNote,
+            ...(status === 'approved'
+              ? item.scheduleMode
+                ? {
+                    acceptedPeriod,
+                    acceptedMinutes,
+                  }
+                : { acceptedPeriod }
+              : {}),
+          },
           'PUT',
         );
         saved();
@@ -176,6 +235,13 @@ function ReviewDialog({
         <strong>{outcome(item)}</strong>
         <p>{item.reason}</p>
       </div>
+      {item.payrollApproved && (
+        <p className="panel-note" role="note">
+          Salary for this month is already approved. You can still approve or reject this request.
+          Approved salary and recorded payments will stay unchanged. If a salary difference is due,
+          record a separate adjustment in a later month.
+        </p>
+      )}
       <label className="field">
         Decision
         <select aria-label="Decision" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -183,6 +249,56 @@ function ReviewDialog({
           <option value="rejected">Reject</option>
         </select>
       </label>
+      {status === 'approved' && item.scheduleMode && (
+        <div className="form-grid">
+          <label className="field">
+            Hours to approve
+            <input
+              type="number"
+              required
+              min="0"
+              step="1"
+              max="23"
+              value={acceptedHours}
+              onChange={(e) => setAcceptedHours(e.target.value)}
+            />
+            <small>
+              Target: {hoursText(item.requiredMinutes || 0)}. Approve only the hours actually
+              attended.
+            </small>
+          </label>
+          <label className="field">
+            Additional minutes to approve
+            <input
+              type="number"
+              required
+              min="0"
+              max="59"
+              step="1"
+              value={acceptedExtraMinutes}
+              onChange={(e) => setAcceptedExtraMinutes(e.target.value)}
+            />
+          </label>
+        </div>
+      )}
+      {status === 'approved' && (
+        <label className="field">
+          Attendance to approve
+          <select
+            required
+            aria-label="Attendance to approve"
+            value={acceptedPeriod}
+            onChange={(e) => setAcceptedPeriod(e.target.value)}
+          >
+            <option value="">Select approved attendance</option>
+            <option value="full-day">
+              {item.scheduleMode ? 'Full day / short hours based on approved duration' : 'Full day'}
+            </option>
+            <option value="first-half">Half day · first half</option>
+            <option value="second-half">Half day · second half</option>
+          </select>
+        </label>
+      )}
       <TextField
         required={false}
         label="Decision comment (optional)"
@@ -191,7 +307,9 @@ function ReviewDialog({
       />
       <p className="ars-form-note">
         {status === 'approved'
-          ? 'Approved hours follow the school schedule: full day, the first half, or the second half. The accepted status replaces the earlier late or invalid result.'
+          ? item.scheduleMode
+            ? 'Choose the actual hours and minutes, and whether to approve a half day. Approval clears arrival penalties like regular ARS. Approved hours are paid; original punches and any remaining hours shortage stay visible.'
+            : 'Choose the period the teacher actually attended, even if their request is different. Approved hours use the saved school schedule. Original punches stay in the attendance history.'
           : 'Rejecting this request keeps the existing attendance status. The teacher can submit another request if needed.'}
       </p>
     </HrForm>

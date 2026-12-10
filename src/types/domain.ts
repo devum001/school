@@ -326,6 +326,7 @@ export interface DemoState {
   schoolHours?: SchoolHours;
   classTimetables?: ClassTimetable[];
   holidays?: string[];
+  holidayTitles?: Record<string, string>;
   classes: SchoolClass[];
   sections: Section[];
   teachers: Teacher[];

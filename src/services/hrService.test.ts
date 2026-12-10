@@ -109,3 +109,55 @@ it('mutations use the authenticated API service and keep retry keys unchanged', 
     body,
   });
 });
+it('keeps shortfall and admin leave metadata when loading attendance from the API', async () => {
+  vi.spyOn(apiService, 'request').mockResolvedValue({
+    ...data,
+    attendance: [
+      {
+        id: 'day',
+        schoolId: 'school',
+        staffId: 'person',
+        revision: 1,
+        date: '2026-10-19',
+        status: 'half-day',
+        decision: 'pending',
+        unpaidUnits: 0,
+        reason: '',
+        scheduleMode: 'flexible',
+        requiredMinutes: 240,
+        workingMinutes: 220,
+        shortMinutes: 20,
+        expectedWorkMinutes: 240,
+        hoursDayClosed: true,
+      },
+    ],
+    leaves: [
+      {
+        id: 'leave',
+        schoolId: 'school',
+        staffId: 'person',
+        revision: 1,
+        start: '2026-10-20',
+        end: '2026-10-20',
+        source: 'admin-attendance',
+        kind: 'casual',
+        reason: '',
+        units: 1,
+        status: 'approved',
+        paid: true,
+        reviewNote: '',
+        chargedDays: 1,
+        approvedDates: ['2026-10-20'],
+      },
+    ],
+  });
+  const loaded = await liveHrAdapter('school').load('2026-10', false, new AbortController().signal);
+  expect(loaded.attendance[0]).toMatchObject({
+    status: 'half-day',
+    shortMinutes: 20,
+    requiredMinutes: 240,
+    expectedWorkMinutes: 240,
+    hoursDayClosed: true,
+  });
+  expect(loaded.leaves[0]).toMatchObject({ source: 'admin-attendance', chargedDays: 1 });
+});

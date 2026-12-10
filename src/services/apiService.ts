@@ -83,6 +83,8 @@ const setupMessages: Record<string, string> = {
     'This request has already been decided or a request is pending. Refresh to see its status.',
   HR_ADJUSTMENT_LIMIT:
     'This day has reached the correction request limit. Contact your administrator.',
+  HR_SCHEDULE: 'Choose valid working days, hours and times for this teacher.',
+  HR_SCHEDULE_DATE: 'For an existing teacher, choose tomorrow or a later date. Earlier attendance keeps its saved rules.',
   HR_ADJUSTMENT_PENDING: 'Review the pending attendance request before making another correction.',
   HR_ALREADY_IN: 'You are already punched in. Refresh your attendance and use Punch out.',
   HR_NOT_IN: 'Punch in before recording a punch out.',
@@ -145,6 +147,8 @@ export const isCancelled = (error: unknown) =>
 
 export class ApiService {
   private reads = new ReadCache();
+  // Fresh reads share only an in-flight request; completed results are never reused.
+  private freshReads = new ReadCache(0);
   private csrf = '';
   private csrfExpiry = 0;
   private csrfPending?: Promise<string>;
@@ -164,6 +168,7 @@ export class ApiService {
   }
   clearSession() {
     this.reads.clear();
+    this.freshReads.clear();
     this.sessionEpoch++;
     this.generation++;
     this.csrf = '';
@@ -172,6 +177,7 @@ export class ApiService {
   }
   invalidateReads() {
     this.reads.invalidate();
+    this.freshReads.invalidate();
   }
   setCsrfToken(token: string) {
     this.generation++;
@@ -244,12 +250,9 @@ export class ApiService {
     renewed = false,
     quietUnauthorized = false,
   ): Promise<T> {
-    if (
-      !options.fresh &&
-      (options.method ?? 'GET') === 'GET' &&
-      /^\/(platform|schools)\//.test(path)
-    ) {
-      return this.reads.read(
+    if ((options.method ?? 'GET') === 'GET' && /^\/(platform|schools)\//.test(path)) {
+      const cache = options.fresh ? this.freshReads : this.reads;
+      return cache.read(
         path,
         () =>
           this.performRequest<T>(
@@ -401,8 +404,10 @@ export class ApiService {
       ) {
         throw new ApiError(0, 'INVALID_RESPONSE', 'The server returned an invalid response.');
       }
-      if (path === '/auth/login' && method === 'POST') this.reads.clear();
-      else if (method !== 'GET' && path !== '/auth/refresh') this.invalidateReads();
+      if (path === '/auth/login' && method === 'POST') {
+        this.reads.clear();
+        this.freshReads.clear();
+      } else if (method !== 'GET' && path !== '/auth/refresh') this.invalidateReads();
       return envelope.data as T;
     } catch (error) {
       if (isCancelled(error)) throw error;

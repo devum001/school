@@ -282,15 +282,14 @@
   min-height: 260px;
 }
 
-.loading-overlay-content {
-  transition: filter 320ms ease, opacity 320ms ease;
-}
-
 .loading-overlay-host.is-loading > .loading-overlay-content {
-  filter: blur(5px);
-  opacity: 0.72;
   user-select: none;
   pointer-events: none;
+}
+
+.loading-overlay-host.is-loader-visible > .loading-overlay-content {
+  filter: blur(5px);
+  opacity: 0.72;
 }
 
 .loading-overlay-layer {
@@ -304,7 +303,6 @@
   background: rgba(255, 255, 255, 0.24);
   border-radius: inherit;
   opacity: 1;
-  transition: opacity 350ms ease;
   pointer-events: none;
 }
 
@@ -335,10 +333,6 @@
     top: 63px;
     left: 0;
   }
-}
-
-.loading-overlay-layer.is-exiting {
-  opacity: 0;
 }
 
 .loading-state {

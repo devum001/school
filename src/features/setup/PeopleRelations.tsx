@@ -1,5 +1,5 @@
 import ReplaceTeacherDialog from './ReplaceTeacherDialog';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, LoadingOverlay, Modal, Panel } from '../../components/ui/Primitives';
 import { useDebouncedValue } from '../../app/useDebouncedValue';
@@ -64,9 +64,12 @@ function RelationList({
     [sectionId, setSectionId] = useState(''),
     [subjectId, setSubjectId] = useState('');
 
-  useEffect(() => {
+  const filterKey = JSON.stringify([debouncedSearch, classId, sectionId, subjectId]);
+  const [previousFilterKey, setPreviousFilterKey] = useState(filterKey);
+  if (previousFilterKey !== filterKey) {
+    setPreviousFilterKey(filterKey);
     setAfter(undefined);
-  }, [debouncedSearch, classId, sectionId, subjectId]);
+  }
   const optionsLoad = useCallback(
     async (signal: AbortSignal) => {
       if (

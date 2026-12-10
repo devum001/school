@@ -548,6 +548,7 @@ export function PaySalaryDialog({
               <AttendanceCalendar
                 month={month}
                 label={staff.name}
+                staffId={staff.id}
                 hideMonthNavigation
                 data={{
                   ...data,

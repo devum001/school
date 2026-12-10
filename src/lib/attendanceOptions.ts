@@ -3,6 +3,7 @@ export const attendanceOptions = [
   'absent',
   'late',
   'half-day',
+  'short-hours',
   'unmarked',
   'pending',
   'invalid',

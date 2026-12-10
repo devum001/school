@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Modal, Button } from '../ui/Primitives';
 import { AppIcon } from '../ui/AppIcon';
 import {
@@ -59,12 +59,13 @@ export default function PwaInstallModal({
 
   const [activeTab, setActiveTab] = useState<TabType>(getDefaultTab);
 
-  // Sync tab when modal opens or platform flags change
-  useEffect(() => {
-    if (open) {
-      setActiveTab(getDefaultTab());
-    }
-  }, [open, isIos, isIosChrome, isIosSafari, isMac, isMacSafari, isMacChrome, isAndroid]);
+  // Reset the selected instructions before rendering a newly opened modal.
+  const platformKey = JSON.stringify([open, isIos, isIosChrome, isIosSafari, isMac, isMacSafari, isMacChrome, isAndroid]);
+  const [previousPlatformKey, setPreviousPlatformKey] = useState(platformKey);
+  if (previousPlatformKey !== platformKey) {
+    setPreviousPlatformKey(platformKey);
+    if (open) setActiveTab(getDefaultTab());
+  }
 
   if (!open) return null;
 

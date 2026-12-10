@@ -35,8 +35,6 @@ export default function StaffAttendancePanel({
   data,
   staff,
   date,
-  adapter: _adapter,
-  saved: _saved,
   correct,
   calendar,
   live,

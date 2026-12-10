@@ -1,3 +1,4 @@
+import { useSchoolCalendar } from '../calendar/useSchoolCalendar';
 import { portalAccess } from './portalAccess';
 import TopbarControls from '../../components/layout/TopbarControls';
 import { useCallback, useEffect, useState } from 'react';
@@ -46,6 +47,7 @@ function VerifiedSchool({ schoolId }: { schoolId: string }) {
     [schoolId],
   );
   const state = useRemote(load);
+  const calendar = useSchoolCalendar(schoolId, Boolean(state.data));
   const profile = state.data?.profile ?? null;
   useEffect(() => {
     if (!profile?.school) return;
@@ -129,7 +131,7 @@ function VerifiedSchool({ schoolId }: { schoolId: string }) {
     return Boolean(navigation.allowed(path));
   };
 
-  const context = { schoolId, access, profile, status, reload: state.reload };
+  const context = { schoolId, access, profile, status, calendar, reload: state.reload };
   return (
     <SchoolContext.Provider value={context}>
       <AppShell

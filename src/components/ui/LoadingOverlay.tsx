@@ -33,8 +33,21 @@ interface WorkspaceLoadingContextValue {
 
 const WorkspaceLoadingContext = createContext<WorkspaceLoadingContextValue | null>(null);
 
-const HOLD_BEFORE_EXIT_MS = 140;
-const EXIT_DURATION_MS = 350;
+// Avoid flashing a loader for cached/fast reads. Ready content is never held back.
+function useDelayedLoading(loading: boolean) {
+  const [visible, setVisible] = useState(false);
+  const [previous, setPrevious] = useState(loading);
+  if (previous !== loading) {
+    setPrevious(loading);
+    setVisible(false);
+  }
+  useEffect(() => {
+    if (!loading) return;
+    const timer = window.setTimeout(() => setVisible(true), 120);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
+  return loading && visible;
+}
 
 export function WorkspaceLoadingBoundary({
   routeLoading = false,
@@ -59,11 +72,7 @@ export function WorkspaceLoadingBoundary({
       const nextActive = values.length > 0;
       const nextLabel = latest?.label ?? prev.label;
       const nextMessage = latest?.message ?? prev.message;
-      if (
-        prev.active === nextActive &&
-        prev.label === nextLabel &&
-        prev.message === nextMessage
-      ) {
+      if (prev.active === nextActive && prev.label === nextLabel && prev.message === nextMessage) {
         return prev;
       }
       return {
@@ -89,59 +98,21 @@ export function WorkspaceLoadingBoundary({
   const contextValue = useMemo<WorkspaceLoadingContextValue>(() => ({ setEntry }), [setEntry]);
 
   const rawLoading = routeLoading || snapshot.active;
-  const [effectiveLoading, setEffectiveLoading] = useState(rawLoading);
-  const [prevRawLoading, setPrevRawLoading] = useState(rawLoading);
-
-  if (rawLoading !== prevRawLoading) {
-    setPrevRawLoading(rawLoading);
-    if (rawLoading) {
-      setEffectiveLoading(true);
-    }
-  }
-
-  useEffect(() => {
-    if (rawLoading) return;
-    const timer = window.setTimeout(() => {
-      setEffectiveLoading(false);
-    }, HOLD_BEFORE_EXIT_MS);
-    return () => window.clearTimeout(timer);
-  }, [rawLoading]);
-
-  const [prevEffective, setPrevEffective] = useState(effectiveLoading);
-  const [exiting, setExiting] = useState(false);
-
-  if (effectiveLoading !== prevEffective) {
-    setPrevEffective(effectiveLoading);
-    if (!effectiveLoading) {
-      setExiting(true);
-    } else if (exiting) {
-      setExiting(false);
-    }
-  }
-
-  useEffect(() => {
-    if (effectiveLoading || !exiting) return;
-    const timer = window.setTimeout(() => {
-      setExiting(false);
-    }, EXIT_DURATION_MS);
-    return () => window.clearTimeout(timer);
-  }, [effectiveLoading, exiting]);
-
-  const rendered = effectiveLoading || exiting;
+  const visible = useDelayedLoading(rawLoading);
   const displayLabel = snapshot.active ? snapshot.label : defaultMessage;
   const displayMessage = snapshot.active ? snapshot.message : defaultMessage;
 
   return (
     <WorkspaceLoadingContext.Provider value={contextValue}>
       <div
-        className={`loading-overlay-host workspace-loading-host ${effectiveLoading ? 'is-loading' : ''}`.trim()}
-        aria-busy={effectiveLoading}
+        className={`loading-overlay-host workspace-loading-host ${rawLoading ? 'is-loading' : ''} ${visible ? 'is-loader-visible' : ''}`.trim()}
+        aria-busy={rawLoading}
       >
-        <div className="loading-overlay-content">{children}</div>
-        {rendered && (
-          <div
-            className={`loading-overlay-layer workspace-centered-loader ${!effectiveLoading && exiting ? 'is-exiting' : ''}`}
-          >
+        <div className="loading-overlay-content" inert={rawLoading}>
+          {children}
+        </div>
+        {visible && (
+          <div className="loading-overlay-layer workspace-centered-loader">
             <AppLoader size="xl" label={displayLabel} message={displayMessage} />
           </div>
         )}
@@ -150,7 +121,11 @@ export function WorkspaceLoadingBoundary({
   );
 }
 
-export function useWorkspaceLoading(loading: boolean, label = 'Loading…', message?: string): boolean {
+export function useWorkspaceLoading(
+  loading: boolean,
+  label = 'Loading…',
+  message?: string,
+): boolean {
   const ctx = useContext(WorkspaceLoadingContext);
   const id = useId();
   useEffect(() => {
@@ -192,40 +167,22 @@ export function LoadingOverlay({
     };
   }, [delegateToWorkspace, ctx, id, loading, label, message]);
 
-  const [prevLoading, setPrevLoading] = useState(loading);
-  const [exiting, setExiting] = useState(false);
-
-  if (loading !== prevLoading) {
-    setPrevLoading(loading);
-    if (!loading) {
-      setExiting(true);
-    } else if (exiting) {
-      setExiting(false);
-    }
-  }
-
-  useEffect(() => {
-    if (delegateToWorkspace || loading || !exiting) return;
-    const timer = window.setTimeout(() => {
-      setExiting(false);
-    }, EXIT_DURATION_MS);
-    return () => window.clearTimeout(timer);
-  }, [delegateToWorkspace, loading, exiting]);
+  const visible = useDelayedLoading(loading && !delegateToWorkspace);
 
   if (delegateToWorkspace) {
     return className ? <div className={className}>{children}</div> : <>{children}</>;
   }
 
-  const rendered = loading || exiting;
-
   return (
     <div
-      className={`loading-overlay-host ${loading ? 'is-loading' : ''} ${className}`.trim()}
+      className={`loading-overlay-host ${loading ? 'is-loading' : ''} ${visible ? 'is-loader-visible' : ''} ${className}`.trim()}
       aria-busy={loading}
     >
-      <div className="loading-overlay-content">{children}</div>
-      {rendered && (
-        <div className={`loading-overlay-layer ${!loading && exiting ? 'is-exiting' : ''}`}>
+      <div className="loading-overlay-content" inert={loading}>
+        {children}
+      </div>
+      {visible && (
+        <div className="loading-overlay-layer">
           <AppLoader size={size} label={label} message={message ?? label} />
         </div>
       )}

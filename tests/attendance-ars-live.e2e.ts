@@ -35,7 +35,7 @@ test('a missed punch opens ARS automatically and submission permits the next pun
   await expect(page.getByRole('tab', { name: 'Pending (1)', exact: true })).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Attendance requests', exact: true }),
-  ).toContainText('First-Half');
+  ).toContainText('Half day · first half');
   await page.getByRole('tab', { name: 'Attendance', exact: true }).click();
   const calendar = page.getByRole('region', { name: 'My attendance calendar' });
   await expect(calendar.getByLabel('Attendance legend')).toHaveText(

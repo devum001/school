@@ -1,7 +1,8 @@
 import { Clock3, LogIn, LogOut } from 'lucide-react';
 import { formatCalendarDate, titleCase } from '../../lib/displayFormat';
 import type { HrWorkspace } from '../../services/hrService';
-import { isDateHoliday } from '../../lib/indianHolidays';
+import { shortHoursLabel } from './attendanceCalendarModel';
+import { hoursText } from '../../services/teacherScheduleTypes';
 
 export type AttendanceDay = Partial<HrWorkspace['attendance'][number]> & { date: string };
 
@@ -32,9 +33,7 @@ export default function AttendanceDayDetail({
   pending?: boolean;
   holidayName?: string;
 }) {
-  const holidayInfo = isDateHoliday(date);
-  const resolvedHolidayTitle =
-    holidayName || (holidayInfo.isHoliday ? holidayInfo.reason : undefined);
+  const resolvedHolidayTitle = holidayName;
   const isHoliday =
     status === 'holiday' ||
     Boolean(resolvedHolidayTitle && status !== 'present' && status !== 'late');
@@ -45,14 +44,13 @@ export default function AttendanceDayDetail({
       ? Math.floor((Date.parse(day.punchOut) - Date.parse(day.punchIn)) / 60000)
       : null);
 
-  const displayStatus =
-    isHoliday
-      ? 'Holiday'
-      : status === 'off'
-        ? 'Weekly holiday'
-        : status === 'half-day-leave'
-          ? 'Half day'
-          : status;
+  const displayStatus = isHoliday
+    ? 'Holiday'
+    : status === 'off'
+      ? 'Weekly holiday'
+      : status === 'half-day-leave'
+        ? 'Half day'
+        : status;
 
   return (
     <section className="attendance-day-card" aria-label="Selected day details">
@@ -100,12 +98,42 @@ export default function AttendanceDayDetail({
             </div>
           </div>
 
+          {day?.requiredMinutes != null && (
+            <p className="panel-note">
+              {hoursText(minutes || 0)} / {hoursText(day.requiredMinutes)} completed
+              {day.inProgress ? ' · Session in progress' : ''}
+              {day.creditedMinutes != null ? ' · Approved through ARS' : ''}
+            </p>
+          )}
+          {shortHoursLabel(day) && (
+            <p className="attendance-shortfall" role="note">
+              {shortHoursLabel(day)} of the required working hours.
+            </p>
+          )}
+          {day?.late && status !== 'late' && (
+            <p className="panel-note">
+              Late arrival{day.lateMinutes ? ` · ${day.lateMinutes} min late` : ''}
+            </p>
+          )}
+          {day?.attendanceExplanation && <p className="panel-note">{day.attendanceExplanation}</p>}
+          {day?.sessions && day.sessions.length > 1 && (
+            <ul>
+              {day.sessions.map((s, i) => (
+                <li key={s.in}>
+                  Session {i + 1}: {attendanceTime(s.in, timezone)} –{' '}
+                  {s.out ? attendanceTime(s.out, timezone) : 'In progress'}
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="attendance-day-duration">
             <Clock3 size={18} />
             <div>
               <span>{day?.attendanceSource ? 'Approved working hours' : 'Working hours'}</span>
               <strong>
-                {minutes === null ? 'Not available' : `${Math.floor(minutes / 60)}h ${minutes % 60}m`}
+                {minutes === null
+                  ? 'Not available'
+                  : `${Math.floor(minutes / 60)}h ${minutes % 60}m`}
               </strong>
             </div>
           </div>
@@ -119,9 +147,7 @@ export default function AttendanceDayDetail({
             : 'Times corrected by your administrator.'}
         </p>
       )}
-      {pending && (
-        <p className="ars-pending-note">ARS pending · awaiting administrator approval</p>
-      )}
+      {pending && <p className="ars-pending-note">ARS pending · awaiting administrator approval</p>}
     </section>
   );
 }

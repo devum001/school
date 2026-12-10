@@ -13,6 +13,7 @@ export default function AttendanceStatus({ status = 'unmarked' }: { status?: str
       </span>
     );
   }
+  if (status === 'short-hours') return <Badge tone="amber">● Short hours</Badge>;
   if (status === 'present') {
     return <Badge tone="green">● Present</Badge>;
   }

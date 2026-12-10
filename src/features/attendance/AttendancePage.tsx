@@ -111,7 +111,7 @@ function AttendanceRegister() {
     return () => window.removeEventListener('schoolwell_holidays_changed', handleHolidayChange);
   }, []);
 
-  const holidayInfo = isDateHoliday(date, state.holidays);
+  const holidayInfo = isDateHoliday(date, state.holidays, state.holidayTitles);
   const isNonWorkingDay = !timing && hasAssignedTiming;
   const isDateLocked = holidayInfo.isHoliday || isNonWorkingDay;
   const [draft, setDraft] = useState<Record<string, AttendanceStatus>>({});

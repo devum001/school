@@ -625,6 +625,8 @@ export default function FeeOnboardingWorkspace({
   );
 
   useEffect(() => {
+    // Starting a new directory request must expose its loading/error state immediately.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadDirectory();
   }, [loadDirectory]);
 

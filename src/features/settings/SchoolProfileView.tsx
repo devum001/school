@@ -58,6 +58,7 @@ export interface SchoolProfileViewProps {
   onSaveAcademicYear?: (yearData: { name: string; start: string; end: string }) => Promise<void> | void;
   holidays?: string[];
   locationContent?: ReactNode;
+  calendarContent?: ReactNode;
   onSaveHolidays?: (holidays: string[]) => Promise<void> | void;
 }
 export default function SchoolProfileView({
@@ -74,6 +75,7 @@ export default function SchoolProfileView({
   holidays = [],
   onSaveHolidays,
   locationContent,
+  calendarContent,
 }: SchoolProfileViewProps) {
   const { section, navigation } = useSettingsSection([
     { id: 'profile', label: 'School Profile' },
@@ -124,16 +126,18 @@ export default function SchoolProfileView({
         locationContent
       ) : section === 'calendar' ? (
         <Panel>
-          <SchoolCalendarSettings
-            initialHolidays={holidays}
-            workingDays={
-              hours?.days && hours.days.length > 0
-                ? hours.days
-                : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-            }
-            onSave={onSaveHolidays}
-            canManage={canManage}
-          />
+          {calendarContent ?? (
+            <SchoolCalendarSettings
+              initialHolidays={holidays}
+              workingDays={
+                hours?.days && hours.days.length > 0
+                  ? hours.days
+                  : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+              }
+              onSave={onSaveHolidays}
+              canManage={canManage}
+            />
+          )}
         </Panel>
       ) : (
         <Panel className="settings-profile">
@@ -340,7 +344,7 @@ export default function SchoolProfileView({
                     <legend>School timing</legend>
                     <p>
                       One opening and closing time for the selected working days. Attendance cutoffs
-                      use this timing.
+                      use this timing. Changes apply to new punch-ins; existing attendance keeps its saved rules.
                     </p>
                     <div className="settings-form-grid">
                       {([

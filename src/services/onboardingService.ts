@@ -1,3 +1,4 @@
+import { teacherScheduleSchema } from './teacherScheduleTypes';
 import { titleCase } from '../lib/displayFormat';
 import { z } from 'zod';
 import { apiService, ApiError } from './apiService';
@@ -31,6 +32,7 @@ export const personSchema = z.object({
   status: z.enum(['active', 'inactive', 'archived']),
   revision: z.number(),
   attendanceStatus: z.string().optional(),
+  attendanceSchedules: z.array(teacherScheduleSchema).optional(),
   teaching: z.boolean().optional(),
   userId: id.optional(),
   department: z.string().transform(titleCase).optional(),

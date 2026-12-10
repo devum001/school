@@ -56,12 +56,12 @@ function StaffRegister({ embedded }: { embedded: boolean }) {
     return () => window.removeEventListener('schoolwell_holidays_changed', handleHolidayChange);
   }, []);
 
-  const holidayInfo = isDateHoliday(date, state.holidays);
+  const holidayInfo = isDateHoliday(date, state.holidays, state.holidayTitles);
   const weekdayName = new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' });
   const hours = configuredSchoolHours(state);
   const isWeeklyOff =
     hours && hours.days.length > 0
-      ? !hours.days.includes(weekdayName as any)
+      ? !hours.days.some((day) => day === weekdayName)
       : config.work.weeklyOff === weekdayName;
   const isDateLocked = holidayInfo.isHoliday || isWeeklyOff;
 

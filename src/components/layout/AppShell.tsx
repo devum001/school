@@ -141,23 +141,12 @@ export default function AppShell({
     ),
   ].join('|');
   const focusPending = routeParams.get('focus') === 'pending';
-  const isAutomated = typeof navigator !== 'undefined' && navigator.webdriver === true;
   const [prevPathname, setPrevPathname] = useState(location.pathname);
-  const [routeLoading, setRouteLoading] = useState(false);
 
   if (location.pathname !== prevPathname) {
     setPrevPathname(location.pathname);
     setMobile(false);
-    if (!isAutomated && !children) {
-      setRouteLoading(true);
-    }
   }
-
-  useEffect(() => {
-    if (!routeLoading) return;
-    const timer = window.setTimeout(() => setRouteLoading(false), 380);
-    return () => window.clearTimeout(timer);
-  }, [routeLoading, location.pathname]);
 
   useEffect(() => {
     if (!location.hash && !focusPending) window.scrollTo({ top: 0, behavior: 'instant' });
@@ -385,7 +374,7 @@ export default function AppShell({
           </div>
         </header>
         <main className={shortcuts.length ? 'teacher-main-with-shortcuts' : undefined}>
-          <WorkspaceLoadingBoundary routeLoading={routeLoading} defaultMessage={loadingMessage}>
+          <WorkspaceLoadingBoundary defaultMessage={loadingMessage}>
             {children ?? <Outlet />}
           </WorkspaceLoadingBoundary>
         </main>

@@ -1,56 +1,52 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
+
+interface InstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
+type InstallWindow = Window & { __deferredPrompt?: InstallPromptEvent | null };
+
+function getPrompt() {
+  return typeof window === 'undefined' ? null : (window as InstallWindow).__deferredPrompt ?? null;
+}
+function subscribePrompt(notify: () => void) {
+  const beforeInstall = (event: Event) => {
+    event.preventDefault();
+    (window as InstallWindow).__deferredPrompt = event as InstallPromptEvent;
+    notify();
+  };
+  const installed = () => {
+    (window as InstallWindow).__deferredPrompt = null;
+    notify();
+  };
+  window.addEventListener('beforeinstallprompt', beforeInstall);
+  window.addEventListener('pwa-prompt-ready', notify);
+  window.addEventListener('appinstalled', installed);
+  return () => {
+    window.removeEventListener('beforeinstallprompt', beforeInstall);
+    window.removeEventListener('pwa-prompt-ready', notify);
+    window.removeEventListener('appinstalled', installed);
+  };
+}
+const serverPrompt = () => null;
 
 export function usePwaInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(() => {
-    if (typeof window !== 'undefined') {
-      return (window as any).__deferredPrompt || null;
-    }
-    return null;
-  });
+  const deferredPrompt = useSyncExternalStore(subscribePrompt, getPrompt, serverPrompt);
 
   const [isInstalled, setIsInstalled] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return (
       window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as any).standalone === true
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true
     );
   });
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    if ((window as any).__deferredPrompt && !deferredPrompt) {
-      setDeferredPrompt((window as any).__deferredPrompt);
-    }
-
-    const handleBeforeInstallPrompt = (e: any) => {
-      e.preventDefault();
-      (window as any).__deferredPrompt = e;
-      setDeferredPrompt(e);
-    };
-
-    const handlePromptReady = () => {
-      if ((window as any).__deferredPrompt) {
-        setDeferredPrompt((window as any).__deferredPrompt);
-      }
-    };
-
-    const handleAppInstalled = () => {
-      setIsInstalled(true);
-      (window as any).__deferredPrompt = null;
-      setDeferredPrompt(null);
-    };
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    window.addEventListener('pwa-prompt-ready', handlePromptReady);
-    window.addEventListener('appinstalled', handleAppInstalled);
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-      window.removeEventListener('pwa-prompt-ready', handlePromptReady);
-      window.removeEventListener('appinstalled', handleAppInstalled);
-    };
-  }, [deferredPrompt]);
+    const handleInstalled = () => setIsInstalled(true);
+    window.addEventListener('appinstalled', handleInstalled);
+    return () => window.removeEventListener('appinstalled', handleInstalled);
+  }, []);
 
   const ua = typeof window !== 'undefined' ? window.navigator.userAgent.toLowerCase() : '';
   const platform = typeof window !== 'undefined' ? (window.navigator.platform || '') : '';
@@ -81,14 +77,14 @@ export function usePwaInstall() {
 
   const promptInstall = useCallback(async (): Promise<boolean> => {
     const promptEvent =
-      deferredPrompt || (typeof window !== 'undefined' ? (window as any).__deferredPrompt : null);
+      deferredPrompt || getPrompt();
 
     if (promptEvent) {
       try {
         await promptEvent.prompt();
         const choice = await promptEvent.userChoice;
-        (window as any).__deferredPrompt = null;
-        setDeferredPrompt(null);
+        (window as InstallWindow).__deferredPrompt = null;
+        window.dispatchEvent(new Event('pwa-prompt-ready'));
         if (choice && choice.outcome === 'accepted') {
           setIsInstalled(true);
         }
@@ -101,7 +97,7 @@ export function usePwaInstall() {
   }, [deferredPrompt]);
 
   const hasNativePrompt = Boolean(
-    deferredPrompt || (typeof window !== 'undefined' && (window as any).__deferredPrompt)
+    deferredPrompt || getPrompt()
   );
 
   return {

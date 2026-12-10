@@ -234,9 +234,12 @@ export default function ImportJob({
     return [];
   }, [activeCell, job, cellDraft, isRelCol, isClassCol, schoolClasses, availableClasses]);
 
-  useEffect(() => {
+  const suggestionContext = JSON.stringify([activeCell?.rowNum, activeCell?.colIdx, cellDraft]);
+  const [previousSuggestionContext, setPreviousSuggestionContext] = useState(suggestionContext);
+  if (previousSuggestionContext !== suggestionContext) {
+    setPreviousSuggestionContext(suggestionContext);
     setSuggestionIdx(0);
-  }, [activeCell?.rowNum, activeCell?.colIdx, cellDraft]);
+  }
 
   const handleCellKeyDown = (
     e: React.KeyboardEvent<HTMLInputElement>,

@@ -45,7 +45,9 @@
   justify-content: center;
   gap: 2px;
   cursor: pointer;
-  transition: box-shadow 0.15s, border-color 0.15s;
+  transition:
+    box-shadow 0.15s,
+    border-color 0.15s;
 }
 .hr-pending-leave-dot {
   position: absolute;
@@ -401,7 +403,6 @@
     font-size: 11px;
   }
 }
-
 
 /* 2-Column Layout for My Attendance (Matching Photo 2) */
 .hr-personal-calendar-layout {
@@ -877,4 +878,22 @@
     font-size: 10.5px !important;
     margin-top: 6px !important;
   }
+}
+
+.hr-day-status-short-hours {
+  background: #ffedd5;
+  color: #9a3412;
+  border-color: #fdba74;
+}
+.hr-calendar-day .hr-day-shortfall {
+  font-size: 0.65rem;
+  line-height: 1.2;
+  white-space: normal;
+}
+.attendance-shortfall {
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: #ffedd5;
+  color: #9a3412;
+  font-weight: 600;
 }

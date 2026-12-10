@@ -15,8 +15,10 @@ import './school-calendar.css';
 
 interface SchoolCalendarSettingsProps {
   initialHolidays?: string[];
+  initialTitles?: Record<string, string>;
+  shared?: boolean;
   workingDays?: string[]; // e.g. ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-  onSave?: (holidays: string[]) => Promise<void> | void;
+  onSave?: (holidays: string[], titles: Record<string, string>) => Promise<void> | void;
   canManage?: boolean;
 }
 
@@ -33,6 +35,8 @@ function getMondayOf(d: Date): Date {
 
 export default function SchoolCalendarSettings({
   initialHolidays = [],
+  initialTitles = {},
+  shared = false,
   workingDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   onSave,
   canManage = true,
@@ -41,13 +45,17 @@ export default function SchoolCalendarSettings({
   const todayStr = new Date().toISOString().slice(0, 10);
   const [currentMonth, setCurrentMonth] = useState(todayStr.slice(0, 7)); // 'YYYY-MM'
 
-  const [holidays, setHolidays] = useState<string[]>(() => {
-    if (initialHolidays && initialHolidays.length > 0) return initialHolidays;
+  const [localHolidays, setHolidays] = useState<string[]>(() => {
+    if (shared || initialHolidays.length > 0) return initialHolidays;
     return getSavedHolidays();
   });
-  const [customTitles, setCustomTitles] = useState<Record<string, string>>(() => {
-    return getCustomHolidayTitles();
+  const [localTitles, setCustomTitles] = useState<Record<string, string>>(() => {
+    return shared ? initialTitles : getCustomHolidayTitles();
   });
+
+  const holidays = shared ? initialHolidays : localHolidays;
+  const customTitles = shared ? initialTitles : localTitles;
+  const savingRef = useRef(false);
 
   const [currentWeekMonday, setCurrentWeekMonday] = useState<string>(() => {
     return getMondayOf(new Date()).toISOString().slice(0, 10);
@@ -260,12 +268,36 @@ export default function SchoolCalendarSettings({
     setModalTitle(existingTitle);
   }
 
+  async function persistHolidays(nextHolidays: string[], nextTitles: Record<string, string>) {
+    if (!canManage || savingRef.current) return false;
+    if (nextHolidays.length > 366) {
+      notify('The calendar supports up to 366 holiday dates. Remove older dates before adding more.');
+      return false;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      if (shared && !onSave) throw new Error('School calendar saving is unavailable.');
+      await onSave?.(nextHolidays, nextTitles);
+      if (!shared) saveHolidayDates(nextHolidays, nextTitles);
+      setHolidays(nextHolidays);
+      setCustomTitles(nextTitles);
+      return true;
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Holiday was not saved. Please try again.');
+      return false;
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
   // Toggle or update single holiday
-  function handleSaveSingleDate() {
+  async function handleSaveSingleDate() {
     if (!selectedDate) return;
     const isCurrentlyHoliday = holidays.includes(selectedDate);
     let nextHolidays: string[];
-    let nextTitles = { ...customTitles };
+    const nextTitles = { ...customTitles };
 
     if (isCurrentlyHoliday && !modalTitle.trim()) {
       nextHolidays = holidays.filter((d) => d !== selectedDate);
@@ -281,32 +313,22 @@ export default function SchoolCalendarSettings({
       }
     }
 
-    setCustomTitles(nextTitles);
-    setHolidays(nextHolidays);
+    if (!(await persistHolidays(nextHolidays, nextTitles))) return;
     setSelectedDate(null);
-    saveHolidayDates(nextHolidays, nextTitles);
-    try {
-      void onSave?.(nextHolidays);
-    } catch {}
     notify(`Holiday updated for ${selectedDate}.`);
   }
 
-  function handleRemoveHoliday(dateStr: string) {
+  async function handleRemoveHoliday(dateStr: string) {
     const nextHolidays = holidays.filter((d) => d !== dateStr);
     const nextTitles = { ...customTitles };
     delete nextTitles[dateStr];
-    setCustomTitles(nextTitles);
-    setHolidays(nextHolidays);
+    if (!(await persistHolidays(nextHolidays, nextTitles))) return;
     setSelectedDate(null);
-    saveHolidayDates(nextHolidays, nextTitles);
-    try {
-      void onSave?.(nextHolidays);
-    } catch {}
     notify(`Removed holiday for ${dateStr}.`);
   }
 
   // Add multi-day holiday / vacation range
-  function handleAddRange() {
+  async function handleAddRange() {
     if (!rangeStart || !rangeEnd || rangeStart > rangeEnd) {
       notify('Please select a valid date range.');
       return;
@@ -316,7 +338,7 @@ export default function SchoolCalendarSettings({
     const curr = new Date(rangeStart);
     const end = new Date(rangeEnd);
 
-    while (curr <= end) {
+    while (curr <= end && datesToAdd.length <= 366) {
       datesToAdd.push(curr.toISOString().slice(0, 10));
       curr.setDate(curr.getDate() + 1);
     }
@@ -329,12 +351,7 @@ export default function SchoolCalendarSettings({
       nextTitles[d] = rangeTitle.trim() || 'School Vacation';
     }
 
-    setCustomTitles(nextTitles);
-    setHolidays(nextHolidays);
-    saveHolidayDates(nextHolidays, nextTitles);
-    try {
-      void onSave?.(nextHolidays);
-    } catch {}
+    if (!(await persistHolidays(nextHolidays, nextTitles))) return;
 
     setRangeModalOpen(false);
     setRangeStart('');
@@ -344,20 +361,8 @@ export default function SchoolCalendarSettings({
 
   // Persist holidays to backend / settings
   async function handlePersistAll() {
-    saveHolidayDates(holidays, customTitles);
-    if (!onSave) {
-      notify('School calendar & holidays saved locally!');
-      return;
-    }
-    setSaving(true);
-    try {
-      await onSave(holidays);
-      notify('School calendar & holidays saved successfully!');
-    } catch (err: any) {
-      notify(err?.message || 'Failed to save calendar settings.');
-    } finally {
-      setSaving(false);
-    }
+    if (await persistHolidays(holidays, customTitles))
+      notify(shared ? 'School calendar saved for all school users.' : 'School calendar saved.');
   }
 
   // Explicit sync from cloud API / database
@@ -371,8 +376,8 @@ export default function SchoolCalendarSettings({
           res.source === 'api' ? 'Official Online Feed' : 'Verified Offline Database'
         })`,
       );
-    } catch (err: any) {
-      notify(err?.message || 'Failed to sync online holidays.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to sync online holidays.');
     } finally {
       setSyncingCloud(false);
     }
@@ -388,7 +393,7 @@ export default function SchoolCalendarSettings({
   }
 
   // Confirm batch import
-  function handleConfirmImportHolidays() {
+  async function handleConfirmImportHolidays() {
     if (selectedImportDates.length === 0) return;
     const festMap = new Map(yearFestivalsList.map((f) => [f.date, f.title]));
     const nextHolidays = Array.from(new Set([...holidays, ...selectedImportDates])).sort();
@@ -400,12 +405,7 @@ export default function SchoolCalendarSettings({
       }
     });
 
-    setHolidays(nextHolidays);
-    setCustomTitles(nextTitles);
-    saveHolidayDates(nextHolidays, nextTitles);
-    try {
-      void onSave?.(nextHolidays);
-    } catch {}
+    if (!(await persistHolidays(nextHolidays, nextTitles))) return;
 
     setImportModalOpen(false);
     notify(`Imported ${selectedImportDates.length} holidays into school calendar!`);
@@ -1009,6 +1009,7 @@ export default function SchoolCalendarSettings({
               Holiday Reason / Title
               <input
                 type="text"
+                maxLength={200}
                 value={modalTitle}
                 onChange={(e) => setModalTitle(e.target.value)}
                 placeholder="e.g. Founder's Day / Exam Prep Off / Local Festival"
@@ -1024,7 +1025,7 @@ export default function SchoolCalendarSettings({
           </div>
           <div className="modal-actions" style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
             {holidays.includes(selectedDate) ? (
-              <Button variant="danger" onClick={() => handleRemoveHoliday(selectedDate)}>
+              <Button variant="danger" disabled={saving} onClick={() => handleRemoveHoliday(selectedDate)}>
                 Remove Holiday
               </Button>
             ) : <div />}
@@ -1032,7 +1033,7 @@ export default function SchoolCalendarSettings({
               <Button variant="secondary" onClick={() => setSelectedDate(null)}>
                 Cancel
               </Button>
-              <Button onClick={handleSaveSingleDate}>
+              <Button disabled={saving} onClick={handleSaveSingleDate}>
                 {holidays.includes(selectedDate) ? 'Update Title' : 'Mark as Holiday'}
               </Button>
             </div>
@@ -1053,6 +1054,7 @@ export default function SchoolCalendarSettings({
               Vacation Title
               <input
                 type="text"
+                maxLength={200}
                 value={rangeTitle}
                 onChange={(e) => setRangeTitle(e.target.value)}
                 placeholder="e.g. Winter Break / Diwali Vacation"
@@ -1087,7 +1089,7 @@ export default function SchoolCalendarSettings({
             <Button variant="secondary" onClick={() => setRangeModalOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleAddRange}>Add Vacation Dates</Button>
+            <Button disabled={saving} onClick={handleAddRange}>Add Vacation Dates</Button>
           </div>
         </Modal>
       )}
@@ -1204,7 +1206,7 @@ export default function SchoolCalendarSettings({
               <Button variant="secondary" onClick={() => setImportModalOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleConfirmImportHolidays} disabled={selectedImportDates.length === 0}>
+              <Button onClick={handleConfirmImportHolidays} disabled={saving || selectedImportDates.length === 0}>
                 Import {selectedImportDates.length} Holidays
               </Button>
             </div>

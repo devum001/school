@@ -1,3 +1,4 @@
+import { SchoolContext } from '../features/live/schoolContext';
 import { useContext, useMemo, useSyncExternalStore } from 'react';
 import { SchoolFeatureContext } from './schoolFeatureContext';
 import { repository } from '../lib/repository';
@@ -5,6 +6,7 @@ import { titleCase } from '../lib/displayFormat';
 
 export function useSchool() {
   const feature = useContext(SchoolFeatureContext);
+  const liveSchool = useContext(SchoolContext);
   const state = useSyncExternalStore(
     feature ? () => () => {} : repository.subscribe,
     feature
@@ -16,6 +18,12 @@ export function useSchool() {
   return useMemo(
     () => ({
       ...state,
+      ...(liveSchool
+        ? {
+            holidays: liveSchool.calendar?.data?.holidays ?? [],
+            holidayTitles: liveSchool.calendar?.titles ?? {},
+          }
+        : {}),
       students: state.students.map((s) => ({
         ...s,
         name: titleCase(s.name),
@@ -32,6 +40,6 @@ export function useSchool() {
         qualification: titleCase(t.qualification),
       })),
     }),
-    [state],
+    [state, liveSchool],
   );
 }

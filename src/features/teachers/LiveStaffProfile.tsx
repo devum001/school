@@ -24,7 +24,6 @@ import {
 } from '../../services/hrService';
 import { personSchema } from '../../services/onboardingService';
 import { formatCalendarDate, titleCase } from '../../lib/displayFormat';
-import { getSavedHolidays } from '../../lib/indianHolidays';
 import AttendanceCalendar from '../hr/AttendanceCalendar';
 import { PunchChips } from '../hr/StaffAttendancePanel';
 import { LeaveDialog, PaymentDialog, Payslip } from '../hr/HrActions';
@@ -115,8 +114,7 @@ export default function LiveStaffProfile() {
       schoolHoursDays && schoolHoursDays.length > 0
         ? schoolHoursDays.map((d) => DAY_MAP[d]).filter((n): n is number => n !== undefined)
         : baseSettings?.workingDays;
-    const localSaved = getSavedHolidays();
-    const holidays = Array.from(new Set([...(baseSettings?.holidays || []), ...localSaved]));
+    const holidays = baseSettings?.holidays ?? [];
     return {
       ...rawData,
       settings: {
@@ -279,6 +277,7 @@ export default function LiveStaffProfile() {
                     month={month}
                     onMonthChange={(newMonth) => setParams({ tab, month: newMonth })}
                     label={`${person.name} attendance`}
+                    staffId={person.id}
                   />
                 </Panel>
                 {can('attendance.manage') && (

@@ -19,6 +19,8 @@ import {
 } from './communicationConfig';
 import { paymentRecordSchema, salaryPaymentSchema } from './ledgerSchemas';
 import type { FeePlanInput } from '../types/ledger';
+// These tests exercise the standalone demo repository, regardless of .env.local.
+vi.mock('../services/runtimeConfig', () => ({ appMode: 'demo' }));
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-10-14T06:30:00Z'));

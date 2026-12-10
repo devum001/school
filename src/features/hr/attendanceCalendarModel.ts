@@ -5,13 +5,28 @@ import { isDateHoliday } from '../../lib/indianHolidays';
 type Day = HrWorkspace['attendance'][number];
 type Leave = HrWorkspace['leaves'][number];
 
+export function shortHoursLabel(day?: Partial<Day>) {
+  if (
+    !day ||
+    day.inProgress ||
+    !['present', 'late', 'half-day', 'short-hours'].includes(day.status || '')
+  )
+    return '';
+  const minutes =
+    day.shortMinutes ??
+    (day.requiredMinutes != null && day.workingMinutes != null
+      ? Math.max(0, day.requiredMinutes - day.workingMinutes)
+      : 0);
+  if (!minutes) return '';
+  return minutes < 60
+    ? `${minutes} min short`
+    : `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''} short`;
+}
+
 export function pendingLeaveOn(date: string, today: string, leaves: Leave[]) {
   return leaves.find(
     (leave) =>
-      leave.status === 'pending' &&
-      leave.start > today &&
-      leave.start <= date &&
-      leave.end >= date,
+      leave.status === 'pending' && leave.start > today && leave.start <= date && leave.end >= date,
   );
 }
 
@@ -33,7 +48,7 @@ export function attendanceLabel(
   settings: HrWorkspace['settings'],
 ) {
   // 1. Explicit actual punch / work attendance takes highest precedence
-  if (record && ['present', 'late', 'half-day', 'invalid'].includes(record.status)) {
+  if (record && ['present', 'late', 'half-day', 'short-hours', 'invalid'].includes(record.status)) {
     return record.status;
   }
 
@@ -55,6 +70,9 @@ export function attendanceLabel(
   if (holiday.isHoliday) {
     return 'holiday';
   }
+
+  // Custom calendars are calculated by the server for this teacher and date.
+  if (record?.scheduleMode) return record.status;
 
   // 4. Non-working day (Weekly off) from School Timing / Settings
   const dayOfWeek = new Date(date + 'T12:00:00Z').getUTCDay();
@@ -81,7 +99,7 @@ export function canRequestArs(
   return (
     !!day &&
     day.date <= today &&
-    ['half-day', 'invalid', 'absent'].includes(day.status) &&
+    ['half-day', 'short-hours', 'invalid', 'absent'].includes(day.status) &&
     !day.inProgress &&
     !requests.some((r) => r.date === day.date && r.status === 'pending')
   );

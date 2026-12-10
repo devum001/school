@@ -8,6 +8,8 @@ const schema = z.object({
   time: z.string(),
   teaching: z.boolean(),
   active: z.boolean(),
+  completedMinutes: z.number().nullable().optional(),
+  sessionStartedAt: z.string().optional(),
   attendanceClosed: z.boolean().optional(),
   attendanceSource: z.enum(['ars', 'admin']).optional(),
   attendanceStatus: z.string().optional(),
@@ -18,6 +20,8 @@ const schema = z.object({
       z.object({
         id: z.string(),
         date: z.string(),
+        scheduleMode: z.enum(['fixed', 'flexible']).optional(),
+        requiredMinutes: z.number().optional(),
         status: z.string().optional(),
         punchIn: z.string().optional(),
       }),
@@ -26,7 +30,12 @@ const schema = z.object({
   attendanceRequests: z.array(attendanceRequestSchema).optional(),
   timezone: z.string(),
   serverNow: z.string().datetime(),
-  schedule: z.object({ start: z.string(), end: z.string() }),
+  schedule: z.object({
+    start: z.string(),
+    end: z.string(),
+    scheduleMode: z.enum(['fixed', 'flexible']).optional(),
+    requiredMinutes: z.number().optional(),
+  }),
   locationPolicy: z.object({
     maxAccuracy: z.number(),
     locations: z.array(

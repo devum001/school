@@ -1,3 +1,4 @@
+import { attendanceWorkRulesSchema, teacherScheduleSchema } from './teacherScheduleTypes';
 import { attendanceRequestSchema } from './attendanceTypes';
 import { titleCase } from '../lib/displayFormat';
 import { announcePunch } from './teacherPunchService';
@@ -53,6 +54,7 @@ const staff = z.object({
   code: z.string(),
   department: z.string().transform(titleCase),
   designation: z.string().transform(titleCase),
+  attendanceSchedules: z.array(teacherScheduleSchema).optional(),
   teaching: z.boolean(),
   status: z.string(),
   joinedOn: z.string(),
@@ -74,6 +76,14 @@ const day = z.object({
   late: z.boolean().optional(),
   lateMinutes: z.number().optional(),
   workingMinutes: z.number().nullable().optional(),
+  expectedWorkMinutes: z.number().optional(),
+  hoursDayClosed: z.boolean().optional(),
+  shortMinutes: z.number().optional(),
+  workRules: attendanceWorkRulesSchema.optional(),
+  scheduleMode: z.enum(['fixed', 'flexible']).optional(),
+  requiredMinutes: z.number().optional(),
+  creditedMinutes: z.number().optional(),
+  sessions: z.array(z.object({ in: z.string(), out: z.string().optional() })).optional(),
   attendanceExplanation: z.string().optional(),
   attendanceSource: z.enum(['ars', 'admin']).optional(),
   actualPunchIn: z.string().optional(),
@@ -86,6 +96,7 @@ const day = z.object({
 });
 const leave = z.object({
   ...base,
+  source: z.enum(['admin-attendance']).optional(),
   staffId: id,
   start: z.string(),
   end: z.string(),

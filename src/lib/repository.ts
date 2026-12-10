@@ -30,7 +30,9 @@ function getLiveDocumentTemplates(schoolId = liveSchoolId): DocumentTemplates {
       const raw = scoped ?? localStorage.getItem(TEMPLATES_KEY);
       if (raw) return JSON.parse(raw);
     }
-  } catch {}
+  } catch {
+    // Fall back to defaults when browser storage is unavailable or malformed.
+  }
   return DEFAULT_DOCUMENT_TEMPLATES;
 }
 
@@ -39,7 +41,9 @@ function notify() {
   for (const l of listeners) {
     try {
       l();
-    } catch {}
+    } catch {
+      // One failed subscriber must not prevent other subscribers from updating.
+    }
   }
 }
 
@@ -76,8 +80,9 @@ export const repository: SchoolRepository =
           if (typeof prop === 'symbol' || prop === 'then' || prop === 'toJSON') {
             return undefined;
           }
-          if (liveAdapter && typeof (liveAdapter as any)[prop] === 'function') {
-            return (liveAdapter as any)[prop];
+          const implementation = liveAdapter?.[prop as keyof SchoolRepository];
+          if (typeof implementation === 'function') {
+            return implementation;
           }
           if (prop === 'getSnapshot') {
             return () => liveSnapshot;
@@ -92,7 +97,9 @@ export const repository: SchoolRepository =
                     JSON.stringify(liveSnapshot.documentTemplates),
                   );
                 }
-              } catch {}
+              } catch {
+                // Keep the in-memory preview when optional browser persistence fails.
+              }
               notify();
             };
           }
@@ -107,7 +114,7 @@ export const repository: SchoolRepository =
           if (prop === 'reset') {
             return () => {};
           }
-          return (..._args: any[]) => {
+          return () => {
             console.warn(`Repository method ${String(prop)} called in live mode without adapter.`);
           };
         },

@@ -1,3 +1,4 @@
+import type { AttendanceStatus } from '../../types/domain';
 import { useToday } from '../../app/useToday';
 import { useContext, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -47,7 +48,7 @@ export function StudentAttendance({ enrollmentId }: { enrollmentId: string }) {
   // School working days resolution
   const rawDays =
     liveSchool?.profile?.school?.hours?.days ??
-    (state.school as any)?.hours?.days ??
+    (state.school as typeof state.school & { hours?: { days?: string[] } })?.hours?.days ??
     state.schoolHours?.days;
 
   const schoolWorkingDays: number[] = Array.isArray(rawDays) && rawDays.length > 0
@@ -63,7 +64,7 @@ export function StudentAttendance({ enrollmentId }: { enrollmentId: string }) {
     const date = `${month}-${String(index + 1).padStart(2, '0')}`;
     const dayOfWeek = new Date(Date.UTC(year, m - 1, index + 1)).getUTCDay();
     const isOff = !schoolWorkingDays.includes(dayOfWeek);
-    const holidayInfo = isDateHoliday(date, state.holidays);
+    const holidayInfo = isDateHoliday(date, state.holidays, state.holidayTitles);
     const record = records.find((r) => r.date === date);
 
     let status = 'unmarked';
@@ -96,7 +97,7 @@ export function StudentAttendance({ enrollmentId }: { enrollmentId: string }) {
   });
 
   const summary = recordedAttendanceSummary(
-    days.filter((day) => day.date <= today).map((day) => day.status as any),
+    days.filter((day) => day.date <= today).map((day) => day.status as AttendanceStatus),
   );
 
   const handlePrevMonth = () => {

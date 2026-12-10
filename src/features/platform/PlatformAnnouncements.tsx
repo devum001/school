@@ -242,7 +242,7 @@ export default function PlatformAnnouncements() {
                 Notice Severity
                 <select
                   value={severity}
-                  onChange={(e) => setSeverity(e.target.value as any)}
+                  onChange={(e) => setSeverity(e.target.value as typeof severity)}
                 >
                   <option value="info">Information (Blue)</option>
                   <option value="warning">Warning / Advisory (Amber)</option>

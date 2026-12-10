@@ -17,6 +17,8 @@ import { saveSchoolProfile } from './settings';
 import { defaultStaffPayroll } from './settings';
 import { saveStaffMember } from './staffStructure';
 import { TEMPLATE_IDS, documentTemplatesSchema, generatedDocumentSchema } from './ledgerSchemas';
+// Sample artwork is intentionally unavailable in live mode.
+vi.mock('../services/runtimeConfig', () => ({ appMode: 'demo' }));
 const image =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j3XkAAAAASUVORK5CYII=';
 beforeEach(() => {

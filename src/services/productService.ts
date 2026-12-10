@@ -1,3 +1,4 @@
+import type { TeacherSchedule } from './teacherScheduleTypes';
 import { orderedClasses, orderedSections } from '../lib/schoolLabels';
 import { z } from 'zod';
 import { apiService, ApiError } from './apiService';
@@ -115,7 +116,13 @@ export const productApi = {
       body: { revision: student.revision },
     });
   },
-  async saveStaff(schoolId: string, cells: string[], existing?: Person, photoDataUrl?: string) {
+  async saveStaff(
+    schoolId: string,
+    cells: string[],
+    existing?: Person,
+    photoDataUrl?: string,
+    attendanceSchedule?: TeacherSchedule,
+  ) {
     return scoped(
       read(
         personSchema,
@@ -123,7 +130,12 @@ export const productApi = {
           `${root(schoolId)}/people/staff${existing ? `/${existing.id}/details` : ''}`,
           {
             method: existing ? 'PATCH' : 'POST',
-            body: { cells, photoDataUrl, ...(existing ? { revision: existing.revision } : {}) },
+            body: {
+              cells,
+              photoDataUrl,
+              attendanceSchedule,
+              ...(existing ? { revision: existing.revision } : {}),
+            },
           },
         ),
       ),

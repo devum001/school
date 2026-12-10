@@ -274,7 +274,9 @@ export function getCachedCloudFestivals(year: number): Record<string, { title: s
         return parsed;
       }
     }
-  } catch {}
+  } catch {
+    // Browser storage may be unavailable; keep the in-memory festival cache.
+  }
   return {};
 }
 
@@ -288,7 +290,9 @@ export function saveCachedCloudFestivals(
       localStorage.setItem(`schoolwell_cloud_festivals_${year}`, JSON.stringify(data));
       localStorage.setItem(`schoolwell_cloud_festivals_synced_at_${year}`, new Date().toISOString());
     }
-  } catch {}
+  } catch {
+    // Browser storage may be unavailable; keep the in-memory festival cache.
+  }
 }
 
 /**
@@ -446,10 +450,10 @@ export function saveHolidayDates(holidays: string[], titles?: Record<string, str
 export function isDateHoliday(
   dateStr: string,
   customHolidays?: string[],
+  customTitles?: Record<string, string>,
 ): { isHoliday: boolean; reason?: string; type?: 'national' | 'festival' | 'school' | 'vacation' } {
-  const localSaved = getSavedHolidays();
-  const allHolidays = Array.from(new Set([...(customHolidays || []), ...localSaved]));
-  const titles = getCustomHolidayTitles();
+  const allHolidays = customHolidays ?? getSavedHolidays();
+  const titles = customTitles ?? (customHolidays === undefined ? getCustomHolidayTitles() : {});
   const fest = getFestivalForDate(dateStr);
 
   if (allHolidays.includes(dateStr)) {

@@ -212,7 +212,6 @@ function FeeWorkspace({
   payroll,
   tab,
   setTab,
-  setYear: _setYear,
 }: {
   schoolId: string;
   context: FeeContext;
@@ -770,7 +769,7 @@ function FeeWorkspace({
                           <th style={{ width: colWidths[idx++] }}>Outstanding</th>
                           <th style={{ width: colWidths[idx++] }}>Next due</th>
                           <th style={{ width: colWidths[idx++] }}>Status</th>
-                          <th style={{ width: colWidths[idx++] }}>Actions</th>
+                          <th style={{ width: colWidths[idx] }}>Actions</th>
                         </tr>
                       </thead>
                     );
