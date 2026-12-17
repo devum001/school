@@ -64,11 +64,12 @@ function DocumentSheet({ data }: { data: GeneratedDocument }) {
   const stampSrc = data.branding?.stamp ? resolveDocumentAssetUrl(data.branding.stamp) : '';
   const footerSrc = data.branding?.footer ? resolveDocumentAssetUrl(data.branding.footer) : '';
   const darkAmount = id === 'ledger' || id === 'sidebar';
+  const docTitle = data.title || data.kind;
 
   return (
     <article
       className={`doc-sheet doc-tpl-${id}`}
-      aria-label={`${data.kind} preview — ${data.recipientName} — ${money(data.amount)}`}
+      aria-label={`${docTitle} preview — ${data.recipientName} — ${money(data.amount)}`}
       style={
         {
           '--doc-accent': hex,
@@ -89,7 +90,7 @@ function DocumentSheet({ data }: { data: GeneratedDocument }) {
         </div>
 
         <div className={`doc-sheet-title ${centered ? 'is-centered' : ''}`}>
-          <div className="doc-sheet-kind">{data.kind.toUpperCase()}</div>
+          <div className="doc-sheet-kind">{docTitle.toUpperCase()}</div>
           <div className="doc-sheet-number">No. {data.number}</div>
         </div>
 
@@ -129,7 +130,9 @@ function DocumentSheet({ data }: { data: GeneratedDocument }) {
           <img className="doc-sheet-footer-img" src={footerSrc} alt="Document footer" />
         ) : (
           <div className="doc-sheet-footer-text">
-            Generated from the recorded payment. Please retain for your records.
+            {data.title === 'Fee Due Slip'
+              ? 'Generated from the student fee account. Please retain for your records.'
+              : 'Generated from the recorded payment. Please retain for your records.'}
           </div>
         )}
       </div>
@@ -148,6 +151,7 @@ export function DocumentPreview({
   actions?: boolean;
 }) {
   const data = renderedData;
+  const docTitle = data.title || data.kind;
   const [image, setImage] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
@@ -186,10 +190,10 @@ export function DocumentPreview({
         image ? (
           <img
             src={image}
-            alt={`${data.kind} preview — ${data.recipientName} — ${money(data.amount)}`}
+            alt={`${docTitle} preview — ${data.recipientName} — ${money(data.amount)}`}
           />
         ) : (
-          <p role="status">Preparing {data.kind.toLowerCase()}…</p>
+          <p role="status">Preparing {docTitle.toLowerCase()}…</p>
         )
       ) : (
         <DocumentSheet data={renderedData} />
@@ -202,14 +206,14 @@ export function DocumentPreview({
             onClick={() => void act(true)}
           >
             <AppIcon name="document" size={16} />
-            Print {data.kind}
+            Print {docTitle}
           </Button>
           <Button
             disabled={busy || (compact && !image)}
             onClick={() => void act(false)}
           >
             <AppIcon name="download" size={16} />
-            Download {data.kind}
+            Download {docTitle}
           </Button>
         </div>
       )}

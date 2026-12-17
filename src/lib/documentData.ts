@@ -102,6 +102,12 @@ export function nextDocumentNumber(state: DemoState, kind: DocumentKind, date: s
   );
   return `${prefix}${String(max + 1).padStart(6, '0')}`;
 }
+export function classSectionField(className?: string, sectionName?: string) {
+  const cls = className?.trim() ?? '';
+  if (!cls) return [];
+  const sec = sectionName?.trim() ?? '';
+  return [sec ? { label: 'Class / Section', value: `${cls} · ${sec}` } : { label: 'Class', value: cls }];
+}
 export function feeReceiptFor(state: DemoState, payment: Payment): GeneratedDocument {
   if (payment.schoolId !== state.school.id)
     throw new Error('Payment does not belong to this school.');
@@ -162,13 +168,7 @@ export function feeReceiptFor(state: DemoState, payment: Payment): GeneratedDocu
       ...(row.student.guardian?.name?.trim()
         ? [{ label: 'Father name', value: row.student.guardian.name.trim() }]
         : []),
-      ...(row.className?.trim()
-        ? [
-            row.sectionName?.trim()
-              ? { label: 'Class / Section', value: `${row.className.trim()} · ${row.sectionName.trim()}` }
-              : { label: 'Class', value: row.className.trim() },
-          ]
-        : []),
+      ...classSectionField(row.className, row.sectionName),
       { label: 'Admission number', value: row.student.admissionNumber },
       { label: 'Fee / Installment', value: labels.join(', ') || 'School fees' },
       {

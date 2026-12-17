@@ -7,6 +7,7 @@ import CalendarDateInput from '../../components/ui/CalendarDateInput';
 import { feeApi, type FeePayment } from '../../services/feeService';
 import { useRemote } from '../live/useRemote';
 import { money } from '../../lib/config';
+import { classSectionField } from '../../lib/documentData';
 import { formatCalendarDate, titleCase } from '../../lib/displayFormat';
 import { downloadCsv } from '../../lib/download';
 
@@ -324,16 +325,7 @@ export default function FeePayments({
                 ...(receipt.guardianName?.trim()
                   ? [{ label: 'Father name', value: titleCase(receipt.guardianName.trim()) }]
                   : []),
-                ...(receipt.className?.trim()
-                  ? [
-                      receipt.sectionName?.trim()
-                        ? {
-                            label: 'Class / Section',
-                            value: `${receipt.className.trim()} · ${receipt.sectionName.trim()}`,
-                          }
-                        : { label: 'Class', value: receipt.className.trim() },
-                    ]
-                  : []),
+                ...classSectionField(receipt.className, receipt.sectionName),
                 { label: 'Admission number', value: receipt.admissionNumber },
                 { label: 'Payment date', value: formatCalendarDate(receipt.date) },
                 { label: 'Payment method', value: receipt.method },

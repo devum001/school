@@ -170,7 +170,7 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
   context.font = '600 30px Inter, Arial, sans-serif';
   if (layout.centered) context.textAlign = 'center';
   context.fillText(
-    documentData.kind.toUpperCase(),
+    (documentData.title || documentData.kind).toUpperCase(),
     layout.centered ? 600 : layout.title.x + 18,
     layout.title.y + 41,
   );
@@ -278,7 +278,9 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
     context.font = '500 18px Inter, Arial, sans-serif';
     wrapText(
       context,
-      'Generated from the recorded payment. Please retain for your records.',
+      documentData.title === 'Fee Due Slip'
+        ? 'Generated from the student fee account. Please retain for your records.'
+        : 'Generated from the recorded payment. Please retain for your records.',
       layout.footer.x + 18,
       layout.footer.y + 54,
       layout.footer.width - 36,
@@ -295,20 +297,22 @@ export async function documentPdf(data: GeneratedDocument): Promise<Blob> {
   return canvasPdf([await renderDocumentCanvas(data, 2480)], 595, 842);
 }
 export async function downloadDocumentPdf(data: GeneratedDocument) {
+  const docTitle = data.title || data.kind;
   const blob = await documentPdf(data),
     url = URL.createObjectURL(blob),
     anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `${data.kind.replaceAll(' ', '-')}-${data.number.replace(/[^A-Za-z0-9-]/g, '_')}.pdf`;
+  anchor.download = `${docTitle.replaceAll(' ', '-')}-${data.number.replace(/[^A-Za-z0-9-]/g, '_')}.pdf`;
   anchor.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 export async function printGeneratedDocument(data: GeneratedDocument) {
+  const docTitle = data.title || data.kind;
   const popup = window.open('', '_blank', 'width=900,height=1000');
   if (!popup) throw new Error('Allow the print window to open, then try again.');
   try {
     const png = await documentPng(data, 2480);
-    popup.document.title = `${data.kind} ${data.number}`;
+    popup.document.title = `${docTitle} ${data.number}`;
     const style = popup.document.createElement('style');
     style.textContent =
       '@page{size:A4;margin:0}body{margin:0}img{display:block;width:210mm;height:297mm;object-fit:contain}';

@@ -15,6 +15,7 @@ export interface DocumentTemplates {
 }
 export interface GeneratedDocument {
   kind: DocumentKind;
+  title?: string;
   number: string;
   schoolName: string;
   schoolLogo?: string;

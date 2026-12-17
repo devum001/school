@@ -12,8 +12,11 @@ import {
   type FeeStudentRow,
 } from '../../services/feeService';
 import { useRemote } from '../live/useRemote';
+import { useLiveSchool } from '../live/schoolContext';
 import { formatCalendarDate, titleCase } from '../../lib/displayFormat';
 import { money } from '../../lib/config';
+import { classSectionField } from '../../lib/documentData';
+import GeneratedDocumentPreview from '../../components/shared/GeneratedDocumentPreview';
 import FeePayments from './FeePayments';
 import FeeSetupDialog, { AmountField } from './FeeSetupDialog';
 import './fees-live.css';
@@ -42,8 +45,10 @@ export default function FeeStudentLedger({
     [schoolId, student.id],
   );
   const state = useRemote(load),
+    { profile } = useLiveSchool(),
     [collect, setCollect] = useState(collectInitially),
     [edit, setEdit] = useState(false),
+    [dueSlip, setDueSlip] = useState(false),
     [correction, setCorrection] = useState<FeeAccount | null>(null),
     [version, setVersion] = useState(0);
   const refresh = () => {
@@ -53,6 +58,17 @@ export default function FeeStudentLedger({
   };
   const current = state.data?.accounts.find((a) => a.academicYearId === context.yearId);
   const can = (p: string) => permissions.includes(p);
+  const accounts = state.data?.accounts ?? [];
+  const totalOutstanding = accounts.reduce((s, a) => s + accountBalance(a), 0);
+  const enrolledClassName =
+    context.classes.find((c) => c.id === student.enrollment?.classId)?.name ||
+    state.data?.student.className ||
+    '';
+  const enrolledSectionName = student.enrollment
+    ? student.enrollment.sectionId
+      ? (context.sections.find((s) => s.id === student.enrollment?.sectionId)?.name ?? '')
+      : ''
+    : state.data?.student.sectionName || '';
   return (
     <section className="fee-student-page">
       {!embedded && (
@@ -73,18 +89,21 @@ export default function FeeStudentLedger({
             <div className="fee-ledger-heading">
               <div className="fee-ledger-stat">
                 <span className="fee-ledger-label">Total outstanding</span>
-                <strong className="fee-ledger-amount">
-                  {money(state.data.accounts.reduce((s, a) => s + accountBalance(a), 0))}
-                </strong>
+                <strong className="fee-ledger-amount">{money(totalOutstanding)}</strong>
               </div>
-              {!state.data.accounts.length &&
-                can('fees.manage') &&
-                student.enrollment?.status === 'active' &&
-                context.years.find((y) => y.id === context.yearId)?.status !== 'closed' && (
-                  <div className="fee-ledger-actions">
-                    <Button onClick={() => setEdit(true)}>Set up current-year fees</Button>
-                  </div>
+              <div className="fee-ledger-actions">
+                {totalOutstanding > 0 && (
+                  <Button variant="secondary" onClick={() => setDueSlip(true)}>
+                    Due slip
+                  </Button>
                 )}
+                {!state.data.accounts.length &&
+                  can('fees.manage') &&
+                  student.enrollment?.status === 'active' &&
+                  context.years.find((y) => y.id === context.yearId)?.status !== 'closed' && (
+                    <Button onClick={() => setEdit(true)}>Set up current-year fees</Button>
+                  )}
+              </div>
             </div>
             {state.data.accounts.map((a) => {
               const busPaise = a.transportFee ?? 0;
@@ -261,16 +280,6 @@ export default function FeeStudentLedger({
                     (sum, inst) => sum + (inst.openingPaid ?? 0),
                     0,
                   );
-                  const enrolledClassName =
-                    context.classes.find((c) => c.id === student.enrollment?.classId)?.name ||
-                    state.data?.student.className ||
-                    '';
-                  const enrolledSectionName = student.enrollment
-                    ? student.enrollment.sectionId
-                      ? (context.sections.find((s) => s.id === student.enrollment?.sectionId)
-                          ?.name ?? '')
-                      : ''
-                    : state.data?.student.sectionName || '';
                   const className = a.className || enrolledClassName;
                   const sectionName = a.className ? (a.sectionName ?? '') : enrolledSectionName;
                   return openingAmount > 0 && accountId
@@ -371,6 +380,85 @@ export default function FeeStudentLedger({
           }}
         />
       )}
+      {dueSlip &&
+        state.data &&
+        totalOutstanding > 0 &&
+        (() => {
+          const totalAgreed = accounts.reduce(
+            (s, a) => s + (a.baseFee - a.concession - a.scholarship),
+            0,
+          );
+          const totalPaid = accounts.reduce(
+            (s, a) =>
+              s + a.installments.reduce((p, i) => p + (i.openingPaid ?? 0) + (i.paid ?? 0), 0),
+            0,
+          );
+          const pendingBreakdown = accounts
+            .filter((a) => accountBalance(a) > 0)
+            .map((a) => `${a.yearName}: ${money(accountBalance(a))}`)
+            .join('; ');
+          const unpaidDueDates = accounts
+            .flatMap((a) => a.installments)
+            .filter((i) => installmentBalance(i) > 0 && Boolean(i.dueDate))
+            .map((i) => i.dueDate)
+            .sort();
+          const earliestDue = unpaidDueDates[0] ?? '';
+          const hasOverdue = Boolean(earliestDue && earliestDue < context.today);
+          const fatherName = student.guardianName ?? state.data.student.guardianName ?? '';
+          const yearLabel =
+            context.years.find((y) => y.id === context.yearId)?.name || context.today;
+          const slipNumber = `DUE-${yearLabel}-${student.code}`;
+          return (
+            <Modal
+              open
+              title="Fee due slip"
+              description={slipNumber}
+              onClose={() => setDueSlip(false)}
+            >
+              <GeneratedDocumentPreview
+                data={{
+                  kind: 'Fee Receipt',
+                  title: 'Fee Due Slip',
+                  number: slipNumber,
+                  schoolName: context.schoolName,
+                  schoolLogo: profile?.school.logoDataUrl || undefined,
+                  recipientName: titleCase(student.name),
+                  date: context.today,
+                  createdAt: `${context.today}T00:00:00.000Z`,
+                  template:
+                    profile?.school.documentTemplates?.feeReceipt ?? {
+                      templateId: 'classic',
+                      accent: profile?.school.accentColor || '#245e63',
+                    },
+                  amount: totalOutstanding,
+                  amountLabel: 'Total due amount',
+                  fields: [
+                    { label: 'Student', value: titleCase(student.name) },
+                    ...(fatherName.trim()
+                      ? [{ label: 'Father name', value: titleCase(fatherName.trim()) }]
+                      : []),
+                    ...classSectionField(
+                      current?.className || enrolledClassName,
+                      current?.className ? (current.sectionName ?? '') : enrolledSectionName,
+                    ),
+                    { label: 'Admission number', value: student.code },
+                    { label: 'Statement date', value: formatCalendarDate(context.today) },
+                    { label: 'Total agreed fee', value: money(totalAgreed) },
+                    { label: 'Paid so far', value: money(totalPaid) },
+                    { label: 'Pending fees', value: pendingBreakdown },
+                    ...(earliestDue
+                      ? [{ label: 'Next due date', value: formatCalendarDate(earliestDue) }]
+                      : []),
+                    {
+                      label: 'Status',
+                      value: hasOverdue ? 'Payment overdue' : 'Payment pending',
+                    },
+                  ],
+                }}
+              />
+            </Modal>
+          );
+        })()}
     </section>
   );
 }
