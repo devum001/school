@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useSchool } from '../../app/useSchool';
 import { documentWithBranding } from '../../lib/documentData';
 import { repository } from '../../lib/repository';
@@ -8,6 +8,7 @@ import {
   documentPng,
   downloadDocumentPdf,
   printGeneratedDocument,
+  resolveDocumentAssetUrl,
 } from '../../lib/documentRendering';
 import { communicationError } from '../../lib/communication';
 import { money } from '../../lib/config';
@@ -32,6 +33,110 @@ export default function GeneratedDocumentPreview({
   }, [state, data, brandingMode]);
   return <DocumentPreview data={renderedData} compact={compact} actions={actions} />;
 }
+
+function DocumentSheet({ data }: { data: GeneratedDocument }) {
+  const id = data.template.templateId;
+  const hex = data.template.accent;
+  const light =
+    parseInt(hex.slice(1, 3), 16) * 0.299 +
+      parseInt(hex.slice(3, 5), 16) * 0.587 +
+      parseInt(hex.slice(5, 7), 16) * 0.114 >
+    160;
+  const ink = light ? '#173b42' : hex;
+  const contrast = light ? '#173b42' : '#ffffff';
+  const centered = id === 'classic' || id === 'frame';
+  const mode =
+    id === 'minimal' || (id === 'ribbon' && data.kind === 'Fee Receipt')
+      ? 'cards'
+      : id === 'ledger' || id === 'frame'
+        ? 'table'
+        : 'rows';
+  const headerSrc = data.branding?.header ? resolveDocumentAssetUrl(data.branding.header) : '';
+  const logoSrc = data.branding?.logo ?? data.schoolLogo;
+  const resolvedLogo = logoSrc ? resolveDocumentAssetUrl(logoSrc) : '';
+  const watermarkRaw = data.template.watermark
+    ? data.branding?.watermark || data.branding?.logo || data.schoolLogo
+    : undefined;
+  const watermarkSrc = watermarkRaw ? resolveDocumentAssetUrl(watermarkRaw) : '';
+  const signatureSrc = data.branding?.signature
+    ? resolveDocumentAssetUrl(data.branding.signature)
+    : '';
+  const stampSrc = data.branding?.stamp ? resolveDocumentAssetUrl(data.branding.stamp) : '';
+  const footerSrc = data.branding?.footer ? resolveDocumentAssetUrl(data.branding.footer) : '';
+  const darkAmount = id === 'ledger' || id === 'sidebar';
+
+  return (
+    <article
+      className={`doc-sheet doc-tpl-${id}`}
+      aria-label={`${data.kind} preview — ${data.recipientName} — ${money(data.amount)}`}
+      style={
+        {
+          '--doc-accent': hex,
+          '--doc-ink': ink,
+          '--doc-contrast': contrast,
+        } as CSSProperties
+      }
+    >
+      {watermarkSrc && (
+        <img className="doc-sheet-watermark" src={watermarkSrc} alt="" aria-hidden="true" />
+      )}
+      <div className="doc-sheet-content">
+        {headerSrc && <img className="doc-sheet-header" src={headerSrc} alt="School letterhead" />}
+
+        <div className={`doc-sheet-identity ${centered ? 'is-centered' : ''}`}>
+          {resolvedLogo && <img className="doc-sheet-logo" src={resolvedLogo} alt="School logo" />}
+          <div className="doc-sheet-school">{data.schoolName}</div>
+        </div>
+
+        <div className={`doc-sheet-title ${centered ? 'is-centered' : ''}`}>
+          <div className="doc-sheet-kind">{data.kind.toUpperCase()}</div>
+          <div className="doc-sheet-number">No. {data.number}</div>
+        </div>
+
+        <div className={`doc-sheet-fields doc-mode-${mode}`}>
+          {data.fields.map((field) => (
+            <div key={field.label} className="doc-sheet-field">
+              <div className="doc-sheet-label">{field.label}</div>
+              <div className="doc-sheet-value">{field.value}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className={`doc-sheet-amount ${darkAmount ? 'is-dark' : ''}`}>
+          <span className="doc-sheet-amount-label">{data.amountLabel}</span>
+          <strong className="doc-sheet-amount-value">{money(data.amount)}</strong>
+        </div>
+
+        <div className="doc-sheet-signs">
+          <div className="doc-sheet-stamp-box">
+            {stampSrc && (
+              <>
+                <img src={stampSrc} alt="School Stamp" />
+                <span>School Stamp</span>
+              </>
+            )}
+          </div>
+          <div className="doc-sheet-sig-box">
+            <div className="doc-sheet-sig-img">
+              {signatureSrc && <img src={signatureSrc} alt="Authorized Signatory" />}
+            </div>
+            <div className="doc-sheet-sig-line" />
+            <span>Authorized Signatory</span>
+          </div>
+        </div>
+
+        {footerSrc ? (
+          <img className="doc-sheet-footer-img" src={footerSrc} alt="Document footer" />
+        ) : (
+          <div className="doc-sheet-footer-text">
+            Generated from the recorded payment. Please retain for your records.
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
 // Receives verified document data directly, without subscribing to demo persistence.
 export function DocumentPreview({
   data: renderedData,
@@ -47,8 +152,9 @@ export function DocumentPreview({
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   useEffect(() => {
+    if (!compact) return;
     let current = true;
-    documentPng(renderedData, compact ? 600 : 2400)
+    documentPng(renderedData, 600)
       .then((value) => {
         if (current) {
           setImage(value);
@@ -76,42 +182,32 @@ export function DocumentPreview({
   };
   return (
     <div className={`generated-document ${compact ? 'compact' : ''}`}>
-      {image ? (
-        <img
-          src={image}
-          alt={`${data.kind} preview — ${data.recipientName} — ${money(data.amount)}`}
-        />
+      {compact ? (
+        image ? (
+          <img
+            src={image}
+            alt={`${data.kind} preview — ${data.recipientName} — ${money(data.amount)}`}
+          />
+        ) : (
+          <p role="status">Preparing {data.kind.toLowerCase()}…</p>
+        )
       ) : (
-        <p role="status">Preparing {data.kind.toLowerCase()}…</p>
-      )}
-      {!compact && (
-        <details>
-          <summary>Document details</summary>
-          <dl>
-            <div>
-              <dt>Document number</dt>
-              <dd>{data.number}</dd>
-            </div>
-            {data.fields.map((field) => (
-              <div key={field.label}>
-                <dt>{field.label}</dt>
-                <dd>{field.value}</dd>
-              </div>
-            ))}
-            <div>
-              <dt>{data.amountLabel}</dt>
-              <dd>{money(data.amount)}</dd>
-            </div>
-          </dl>
-        </details>
+        <DocumentSheet data={renderedData} />
       )}
       {actions && (
         <div className="modal-actions">
-          <Button variant="secondary" disabled={busy || !image} onClick={() => void act(true)}>
+          <Button
+            variant="secondary"
+            disabled={busy || (compact && !image)}
+            onClick={() => void act(true)}
+          >
             <AppIcon name="document" size={16} />
             Print {data.kind}
           </Button>
-          <Button disabled={busy || !image} onClick={() => void act(false)}>
+          <Button
+            disabled={busy || (compact && !image)}
+            onClick={() => void act(false)}
+          >
             <AppIcon name="download" size={16} />
             Download {data.kind}
           </Button>

@@ -18,7 +18,7 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   sidebar: 'Side Accent',
 };
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
-function resolveAssetUrl(src: string): string {
+export function resolveDocumentAssetUrl(src: string): string {
   if (!src.startsWith('/api')) return src;
   if (typeof window === 'undefined' || !apiBaseUrl) return src;
   try {
@@ -29,7 +29,7 @@ function resolveAssetUrl(src: string): string {
   }
 }
 function loadImage(src: string): Promise<HTMLImageElement> {
-  const resolved = resolveAssetUrl(src);
+  const resolved = resolveDocumentAssetUrl(src);
   const cached = imageCache.get(resolved);
   if (cached) return cached;
   const loading = new Promise<HTMLImageElement>((resolve, reject) => {
@@ -176,7 +176,7 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
   );
   context.textAlign = 'left';
   context.fillStyle = '#173b42';
-  context.font = '600 20px Inter, Arial, sans-serif';
+  context.font = '500 21px Inter, Arial, sans-serif';
   wrapText(
     context,
     `No. ${documentData.number}`,
@@ -195,7 +195,7 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
       const x = fields.x + (i % 2) * (fields.width / 2) + 20,
         y = fields.y + Math.floor(i / 2) * height;
       context.fillStyle = '#173b42';
-      context.font = '600 20px Inter, Arial, sans-serif';
+      context.font = '500 21px Inter, Arial, sans-serif';
       context.fillText(field.label, x, y + 25);
       context.fillStyle = '#0f2a2f';
       context.font = '500 22px Inter, Arial, sans-serif';
@@ -222,7 +222,7 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
         context.fillRect(fields.x + 1, y, fields.width - 2, height);
       }
       context.fillStyle = '#173b42';
-      context.font = '600 20px Inter, Arial, sans-serif';
+      context.font = '500 22px Inter, Arial, sans-serif';
       context.fillText(field.label, fields.x + 20, y + 26);
       context.font = '500 22px Inter, Arial, sans-serif';
       const valueWidth = fields.width * 0.62 - 45;
@@ -246,7 +246,7 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
   }
   const darkAmount = id === 'ledger' || id === 'sidebar';
   context.fillStyle = darkAmount ? contrast : '#173b42';
-  context.font = '600 22px Inter, Arial, sans-serif';
+  context.font = '500 22px Inter, Arial, sans-serif';
   context.fillText(documentData.amountLabel, layout.amount.x + 24, layout.amount.y + 35);
   context.fillStyle = darkAmount ? contrast : ink;
   context.font = '600 43px Inter, Arial, sans-serif';
@@ -266,7 +266,7 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
   context.lineTo(layout.signature.x + layout.signature.width, 1469);
   context.stroke();
   context.fillStyle = '#173b42';
-  context.font = '600 19px Inter, Arial, sans-serif';
+  context.font = '500 19px Inter, Arial, sans-serif';
   context.textAlign = 'center';
   context.fillText('Authorized Signatory', layout.signature.x + layout.signature.width / 2, 1494);
   if (documentData.branding?.stamp)
