@@ -175,8 +175,8 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
     layout.title.y + 41,
   );
   context.textAlign = 'left';
-  context.fillStyle = '#52686b';
-  context.font = '18px Inter, Arial, sans-serif';
+  context.fillStyle = '#173b42';
+  context.font = '600 20px Inter, Arial, sans-serif';
   wrapText(
     context,
     `No. ${documentData.number}`,
@@ -194,10 +194,10 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
     documentData.fields.forEach((field, i) => {
       const x = fields.x + (i % 2) * (fields.width / 2) + 20,
         y = fields.y + Math.floor(i / 2) * height;
-      context.fillStyle = '#52686b';
-      context.font = '18px Inter, Arial, sans-serif';
-      context.fillText(field.label, x, y + 25);
       context.fillStyle = '#173b42';
+      context.font = '600 20px Inter, Arial, sans-serif';
+      context.fillText(field.label, x, y + 25);
+      context.fillStyle = '#0f2a2f';
       context.font = '500 22px Inter, Arial, sans-serif';
       const valueWidth = fields.width / 2 - 55;
       const fitted = Math.max(
@@ -221,9 +221,9 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
         context.fillStyle = i % 2 ? '#ffffff' : '#f5f8fa';
         context.fillRect(fields.x + 1, y, fields.width - 2, height);
       }
-      context.fillStyle = '#52686b';
-      context.font = '18px Inter, Arial, sans-serif';
-      context.fillText(field.label, fields.x + 20, y + 25);
+      context.fillStyle = '#173b42';
+      context.font = '600 20px Inter, Arial, sans-serif';
+      context.fillText(field.label, fields.x + 20, y + 26);
       context.font = '500 22px Inter, Arial, sans-serif';
       const valueWidth = fields.width * 0.62 - 45;
       const font = Math.max(
@@ -234,8 +234,8 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
         ),
       );
       context.font = `500 ${font}px Inter, Arial, sans-serif`;
-      context.fillStyle = '#173b42';
-      wrapText(context, field.value, fields.x + fields.width * 0.38, y + 25, valueWidth, 23, 2);
+      context.fillStyle = '#0f2a2f';
+      wrapText(context, field.value, fields.x + fields.width * 0.38, y + 26, valueWidth, 23, 2);
       context.strokeStyle = '#dce5e7';
       context.lineWidth = 1;
       context.beginPath();
@@ -245,8 +245,8 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
     });
   }
   const darkAmount = id === 'ledger' || id === 'sidebar';
-  context.fillStyle = darkAmount ? contrast : '#52686b';
-  context.font = '21px Inter, Arial, sans-serif';
+  context.fillStyle = darkAmount ? contrast : '#173b42';
+  context.font = '600 22px Inter, Arial, sans-serif';
   context.fillText(documentData.amountLabel, layout.amount.x + 24, layout.amount.y + 35);
   context.fillStyle = darkAmount ? contrast : ink;
   context.font = '600 43px Inter, Arial, sans-serif';
@@ -259,14 +259,14 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
   context.textAlign = 'left';
   await drawAsset(documentData.branding?.signature, layout.signature);
   await drawAsset(documentData.branding?.stamp, layout.stamp);
-  context.strokeStyle = '#bdcacc';
+  context.strokeStyle = '#9db0b3';
   context.lineWidth = 1;
   context.beginPath();
   context.moveTo(layout.signature.x, 1469);
   context.lineTo(layout.signature.x + layout.signature.width, 1469);
   context.stroke();
-  context.fillStyle = '#52686b';
-  context.font = '18px Inter, Arial, sans-serif';
+  context.fillStyle = '#173b42';
+  context.font = '600 19px Inter, Arial, sans-serif';
   context.textAlign = 'center';
   context.fillText('Authorized Signatory', layout.signature.x + layout.signature.width / 2, 1494);
   if (documentData.branding?.stamp)
@@ -274,8 +274,8 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
   context.textAlign = 'left';
   if (documentData.branding?.footer) await drawAsset(documentData.branding.footer, layout.footer);
   else {
-    context.fillStyle = '#52686b';
-    context.font = '17px Inter, Arial, sans-serif';
+    context.fillStyle = '#2c4a50';
+    context.font = '500 18px Inter, Arial, sans-serif';
     wrapText(
       context,
       'Generated from the recorded payment. Please retain for your records.',
@@ -288,7 +288,7 @@ export async function renderDocumentCanvas(documentData: GeneratedDocument, widt
   }
   return canvas;
 }
-export async function documentPng(data: GeneratedDocument, width = 1600) {
+export async function documentPng(data: GeneratedDocument, width = 2400) {
   return (await renderDocumentCanvas(data, width)).toDataURL('image/png');
 }
 export async function documentPdf(data: GeneratedDocument): Promise<Blob> {

@@ -48,7 +48,7 @@ export function DocumentPreview({
     [busy, setBusy] = useState(false);
   useEffect(() => {
     let current = true;
-    documentPng(renderedData, compact ? 480 : 1600)
+    documentPng(renderedData, compact ? 600 : 2400)
       .then((value) => {
         if (current) {
           setImage(value);
