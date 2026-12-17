@@ -18,6 +18,8 @@ export type OpeningReceiptRecord = {
   date: string;
   studentName: string;
   guardianName?: string;
+  className?: string;
+  sectionName?: string;
   outstanding?: number;
   admissionNumber: string;
 };
@@ -228,6 +230,8 @@ export default function FeePayments({
                             studentId,
                             studentName: o.studentName,
                             guardianName: o.guardianName,
+                            className: o.className,
+                            sectionName: o.sectionName,
                             outstanding: o.outstanding,
                             admissionNumber: o.admissionNumber,
                             receipt: `OPENING-${o.yearName}`,
@@ -319,6 +323,16 @@ export default function FeePayments({
                 { label: 'Student', value: titleCase(receipt.studentName) },
                 ...(receipt.guardianName?.trim()
                   ? [{ label: 'Father name', value: titleCase(receipt.guardianName.trim()) }]
+                  : []),
+                ...(receipt.className?.trim()
+                  ? [
+                      receipt.sectionName?.trim()
+                        ? {
+                            label: 'Class / Section',
+                            value: `${receipt.className.trim()} · ${receipt.sectionName.trim()}`,
+                          }
+                        : { label: 'Class', value: receipt.className.trim() },
+                    ]
                   : []),
                 { label: 'Admission number', value: receipt.admissionNumber },
                 { label: 'Payment date', value: formatCalendarDate(receipt.date) },

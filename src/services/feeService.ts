@@ -33,6 +33,8 @@ const account = z.object({
   scholarship: z.number(),
   reason: z.string(),
   asOf: z.string(),
+  className: z.string().optional(),
+  sectionName: z.string().optional(),
   installments: z.array(installment),
 });
 const summary = z.object({
@@ -69,6 +71,8 @@ const payment = z.object({
   studentId: id,
   studentName: z.string(),
   guardianName: z.string().optional(),
+  className: z.string().optional(),
+  sectionName: z.string().optional(),
   outstanding: z.number().optional(),
   admissionNumber: z.string(),
   receipt: z.string(),
@@ -112,7 +116,14 @@ const directory = z.object({
 });
 const detail = z.object({
   schoolId: id,
-  student: z.object({ id, name: z.string(), code: z.string(), guardianName: z.string().optional() }),
+  student: z.object({
+    id,
+    name: z.string(),
+    code: z.string(),
+    guardianName: z.string().optional(),
+    className: z.string().optional(),
+    sectionName: z.string().optional(),
+  }),
   accounts: z.array(account),
   changes: z.array(
     z.object({ id, kind: z.string(), createdAt: z.string(), actorUserId: id, changes: z.string() }),

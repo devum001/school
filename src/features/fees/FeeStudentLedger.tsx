@@ -261,6 +261,18 @@ export default function FeeStudentLedger({
                     (sum, inst) => sum + (inst.openingPaid ?? 0),
                     0,
                   );
+                  const enrolledClassName =
+                    context.classes.find((c) => c.id === student.enrollment?.classId)?.name ||
+                    state.data?.student.className ||
+                    '';
+                  const enrolledSectionName = student.enrollment
+                    ? student.enrollment.sectionId
+                      ? (context.sections.find((s) => s.id === student.enrollment?.sectionId)
+                          ?.name ?? '')
+                      : ''
+                    : state.data?.student.sectionName || '';
+                  const className = a.className || enrolledClassName;
+                  const sectionName = a.className ? (a.sectionName ?? '') : enrolledSectionName;
                   return openingAmount > 0 && accountId
                     ? {
                         id: accountId,
@@ -270,6 +282,8 @@ export default function FeeStudentLedger({
                         date: a.asOf || a.start || context.today,
                         studentName: student.name,
                         guardianName: student.guardianName ?? state.data?.student.guardianName,
+                        className,
+                        sectionName,
                         outstanding: state.data?.accounts.reduce(
                           (sum, acc) => sum + accountBalance(acc),
                           0,

@@ -110,7 +110,10 @@ export function feeReceiptFor(state: DemoState, payment: Payment): GeneratedDocu
   if (payment.document) {
     const identity: Record<string, string> = {
       Student: row.student.name,
-      'Class / Section': `${row.className} · ${row.sectionName}`,
+      'Class / Section': row.sectionName?.trim()
+        ? `${row.className} · ${row.sectionName.trim()}`
+        : row.className,
+      Class: row.className,
       'Admission number': row.student.admissionNumber,
       'Payment date': displayDate(payment.date),
     };
@@ -159,7 +162,13 @@ export function feeReceiptFor(state: DemoState, payment: Payment): GeneratedDocu
       ...(row.student.guardian?.name?.trim()
         ? [{ label: 'Father name', value: row.student.guardian.name.trim() }]
         : []),
-      { label: 'Class / Section', value: `${row.className} · ${row.sectionName}` },
+      ...(row.className?.trim()
+        ? [
+            row.sectionName?.trim()
+              ? { label: 'Class / Section', value: `${row.className.trim()} · ${row.sectionName.trim()}` }
+              : { label: 'Class', value: row.className.trim() },
+          ]
+        : []),
       { label: 'Admission number', value: row.student.admissionNumber },
       { label: 'Fee / Installment', value: labels.join(', ') || 'School fees' },
       {
