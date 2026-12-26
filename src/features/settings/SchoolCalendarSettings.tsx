@@ -1,6 +1,12 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Button, Modal, AppIcon } from '../../components/ui/Primitives';
 import { useFeedback } from '../../app/useFeedback';
+import { useToday } from '../../app/useToday';
+import {
+  calendarDateRange,
+  getCalendarWeekMonday,
+  shiftCalendarDate,
+} from '../../lib/dates';
 import {
   getFestivalForDate,
   getSavedHolidays,
@@ -24,15 +30,6 @@ interface SchoolCalendarSettingsProps {
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-function getMondayOf(d: Date): Date {
-  const copy = new Date(d);
-  const day = copy.getDay();
-  const diff = (day === 0 ? -6 : 1) - day;
-  copy.setDate(copy.getDate() + diff);
-  copy.setHours(0, 0, 0, 0);
-  return copy;
-}
-
 export default function SchoolCalendarSettings({
   initialHolidays = [],
   initialTitles = {},
@@ -42,7 +39,7 @@ export default function SchoolCalendarSettings({
   canManage = true,
 }: SchoolCalendarSettingsProps) {
   const notify = useFeedback();
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = useToday();
   const [currentMonth, setCurrentMonth] = useState(todayStr.slice(0, 7)); // 'YYYY-MM'
 
   const [localHolidays, setHolidays] = useState<string[]>(() => {
@@ -58,7 +55,7 @@ export default function SchoolCalendarSettings({
   const savingRef = useRef(false);
 
   const [currentWeekMonday, setCurrentWeekMonday] = useState<string>(() => {
-    return getMondayOf(new Date()).toISOString().slice(0, 10);
+    return getCalendarWeekMonday(todayStr);
   });
 
   const [showMonthDropdown, setShowMonthDropdown] = useState(false);
@@ -78,8 +75,8 @@ export default function SchoolCalendarSettings({
 
   // Month navigation calculations
   const [yearNum, monthNum] = currentMonth.split('-').map(Number);
-  const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
-  const firstDayOfWeek = (new Date(yearNum, monthNum - 1, 1).getDay() + 6) % 7; // 0 for Monday
+  const daysInMonth = new Date(Date.UTC(yearNum, monthNum, 0)).getUTCDate();
+  const firstDayOfWeek = (new Date(Date.UTC(yearNum, monthNum - 1, 1)).getUTCDay() + 6) % 7; // 0 for Monday
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -116,35 +113,28 @@ export default function SchoolCalendarSettings({
   }, [yearNum, currentMonth]);
 
   const monthLabel = useMemo(() => {
-    return new Date(yearNum, monthNum - 1, 1).toLocaleString('en-US', {
+    return new Intl.DateTimeFormat('en-US', {
       month: 'long',
       year: 'numeric',
-    });
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(yearNum, monthNum - 1, 1)));
   }, [yearNum, monthNum]);
 
   // Weekly Navigation Functions
   function prevWeek() {
-    const [y, m, d] = currentWeekMonday.split('-').map(Number);
-    const cur = new Date(y, m - 1, d);
-    cur.setDate(cur.getDate() - 7);
-    const nextStr = cur.toISOString().slice(0, 10);
+    const nextStr = shiftCalendarDate(currentWeekMonday, -7);
     setCurrentWeekMonday(nextStr);
     setCurrentMonth(nextStr.slice(0, 7));
   }
 
   function nextWeek() {
-    const [y, m, d] = currentWeekMonday.split('-').map(Number);
-    const cur = new Date(y, m - 1, d);
-    cur.setDate(cur.getDate() + 7);
-    const nextStr = cur.toISOString().slice(0, 10);
+    const nextStr = shiftCalendarDate(currentWeekMonday, 7);
     setCurrentWeekMonday(nextStr);
     setCurrentMonth(nextStr.slice(0, 7));
   }
 
   function goToToday() {
-    const monday = getMondayOf(new Date());
-    const mStr = monday.toISOString().slice(0, 10);
-    setCurrentWeekMonday(mStr);
+    setCurrentWeekMonday(getCalendarWeekMonday(todayStr));
     setCurrentMonth(todayStr.slice(0, 7));
   }
 
@@ -158,8 +148,7 @@ export default function SchoolCalendarSettings({
     }
     const nextM = `${y}-${String(m).padStart(2, '0')}`;
     setCurrentMonth(nextM);
-    const firstDay = new Date(y, m - 1, 1);
-    setCurrentWeekMonday(getMondayOf(firstDay).toISOString().slice(0, 10));
+    setCurrentWeekMonday(getCalendarWeekMonday(`${nextM}-01`));
   }
 
   function nextMonth() {
@@ -171,47 +160,61 @@ export default function SchoolCalendarSettings({
     }
     const nextM = `${y}-${String(m).padStart(2, '0')}`;
     setCurrentMonth(nextM);
-    const firstDay = new Date(y, m - 1, 1);
-    setCurrentWeekMonday(getMondayOf(firstDay).toISOString().slice(0, 10));
+    setCurrentWeekMonday(getCalendarWeekMonday(`${nextM}-01`));
   }
 
   function selectSpecificMonth(monthIndex: number) {
     const nextM = `${yearNum}-${String(monthIndex + 1).padStart(2, '0')}`;
     setCurrentMonth(nextM);
-    const firstDay = new Date(yearNum, monthIndex, 1);
-    setCurrentWeekMonday(getMondayOf(firstDay).toISOString().slice(0, 10));
+    setCurrentWeekMonday(getCalendarWeekMonday(`${nextM}-01`));
     setShowMonthDropdown(false);
   }
 
   // Week Month-Year label for the top toolbar (e.g. 'November 2026')
   const weekMonthYearLabel = useMemo(() => {
-    const [y, m, d] = currentWeekMonday.split('-').map(Number);
-    const monday = new Date(y, m - 1, d);
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
+    const monday = new Date(`${currentWeekMonday}T12:00:00Z`);
+    const sunday = new Date(`${shiftCalendarDate(currentWeekMonday, 6)}T12:00:00Z`);
 
-    if (monday.getMonth() === sunday.getMonth()) {
-      return monday.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    if (monday.getUTCMonth() === sunday.getUTCMonth()) {
+      return new Intl.DateTimeFormat('en-US', {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(monday);
     }
-    if (monday.getFullYear() === sunday.getFullYear()) {
-      return `${monday.toLocaleDateString('en-US', { month: 'short' })} – ${sunday.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
+    const shortMon = (d: Date) =>
+      new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(d);
+    const shortMonYr = (d: Date) =>
+      new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(d);
+    if (monday.getUTCFullYear() === sunday.getUTCFullYear()) {
+      return `${shortMon(monday)} – ${shortMonYr(sunday)}`;
     }
-    return `${monday.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} – ${sunday.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
+    return `${shortMonYr(monday)} – ${shortMonYr(sunday)}`;
   }, [currentWeekMonday]);
 
   // Compute 7 days for the weekly agenda layout
   const weekDays = useMemo(() => {
-    const [y, m, d] = currentWeekMonday.split('-').map(Number);
-    const mondayDate = new Date(y, m - 1, d);
-
     return Array.from({ length: 7 }).map((_, i) => {
-      const cur = new Date(mondayDate);
-      cur.setDate(mondayDate.getDate() + i);
-      const dateStr = cur.toISOString().slice(0, 10);
-      const dayOfWeek = cur.getDay(); // 0 is Sun, 1 is Mon...
-      const dayName = cur.toLocaleDateString('en-US', { weekday: 'short' }); // 'Mon', 'Tue'...
-      const dateMonthStr = `${cur.getDate()} ${cur.toLocaleDateString('en-US', { month: 'short' })}`; // '16 Nov'
-      const fullDayName = cur.toLocaleDateString('en-US', { weekday: 'long' });
+      const dateStr = shiftCalendarDate(currentWeekMonday, i);
+      const cur = new Date(`${dateStr}T12:00:00Z`);
+      const dayOfWeek = cur.getUTCDay(); // 0 is Sun, 1 is Mon...
+      const dayName = new Intl.DateTimeFormat('en-US', {
+        weekday: 'short',
+        timeZone: 'UTC',
+      }).format(cur); // 'Mon', 'Tue'...
+      const monthShort = new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        timeZone: 'UTC',
+      }).format(cur);
+      const dateMonthStr = `${cur.getUTCDate()} ${monthShort}`; // '16 Nov'
+      const fullDayName = new Intl.DateTimeFormat('en-US', {
+        weekday: 'long',
+        timeZone: 'UTC',
+      }).format(cur);
       const isWorkingDay = workingDays.includes(fullDayName);
       const isWeeklyOff = !isWorkingDay;
       const isToday = dateStr === todayStr;
@@ -329,18 +332,10 @@ export default function SchoolCalendarSettings({
 
   // Add multi-day holiday / vacation range
   async function handleAddRange() {
-    if (!rangeStart || !rangeEnd || rangeStart > rangeEnd) {
+    const datesToAdd = calendarDateRange(rangeStart, rangeEnd);
+    if (datesToAdd.length === 0) {
       notify('Please select a valid date range.');
       return;
-    }
-
-    const datesToAdd: string[] = [];
-    const curr = new Date(rangeStart);
-    const end = new Date(rangeEnd);
-
-    while (curr <= end && datesToAdd.length <= 366) {
-      datesToAdd.push(curr.toISOString().slice(0, 10));
-      curr.setDate(curr.getDate() + 1);
     }
 
     const uniqueSet = new Set([...holidays, ...datesToAdd]);
@@ -411,7 +406,7 @@ export default function SchoolCalendarSettings({
     notify(`Imported ${selectedImportDates.length} holidays into school calendar!`);
   }
 
-  const isCurrentWeek = currentWeekMonday === getMondayOf(new Date()).toISOString().slice(0, 10);
+  const isCurrentWeek = currentWeekMonday === getCalendarWeekMonday(todayStr);
 
   return (
     <div className="school-calendar-settings">
@@ -610,9 +605,12 @@ export default function SchoolCalendarSettings({
             {Array.from({ length: daysInMonth }).map((_, i) => {
               const dayNum = i + 1;
               const dateStr = `${currentMonth}-${String(dayNum).padStart(2, '0')}`;
-              const dayDate = new Date(yearNum, monthNum - 1, dayNum);
-              const dayOfWeek = dayDate.getDay();
-              const dayName = dayDate.toLocaleDateString('en-US', { weekday: 'long' });
+              const dayDate = new Date(Date.UTC(yearNum, monthNum - 1, dayNum, 12));
+              const dayOfWeek = dayDate.getUTCDay();
+              const dayName = new Intl.DateTimeFormat('en-US', {
+                weekday: 'long',
+                timeZone: 'UTC',
+              }).format(dayDate);
               const isWorkingDay = workingDays.includes(dayName);
               const isWeeklyOff = !isWorkingDay;
               const isToday = dateStr === todayStr;
@@ -854,8 +852,11 @@ export default function SchoolCalendarSettings({
                     <div className="dropdown-year-header">{yearNum}</div>
                     <div className="dropdown-months-grid">
                       {Array.from({ length: 12 }).map((_, idx) => {
-                        const mDate = new Date(yearNum, idx, 1);
-                        const mName = mDate.toLocaleDateString('en-US', { month: 'short' });
+                        const mDate = new Date(Date.UTC(yearNum, idx, 1, 12));
+                        const mName = new Intl.DateTimeFormat('en-US', {
+                          month: 'short',
+                          timeZone: 'UTC',
+                        }).format(mDate);
                         const isCurrentMonthSelected = monthNum - 1 === idx;
                         return (
                           <button
@@ -1143,11 +1144,12 @@ export default function SchoolCalendarSettings({
                 const isSelected = selectedImportDates.includes(fest.date);
                 const isAlreadyHoliday = holidays.includes(fest.date);
                 const [y, m, d] = fest.date.split('-').map(Number);
-                const formattedDate = new Date(y, m - 1, d).toLocaleDateString('en-IN', {
+                const formattedDate = new Intl.DateTimeFormat('en-IN', {
                   day: 'numeric',
                   month: 'short',
                   weekday: 'short',
-                });
+                  timeZone: 'UTC',
+                }).format(new Date(Date.UTC(y, m - 1, d, 12)));
 
                 return (
                   <label

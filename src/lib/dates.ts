@@ -17,3 +17,22 @@ export function shiftCalendarDate(date: string, days: number): string {
   shifted.setUTCDate(shifted.getUTCDate() + days);
   return shifted.toISOString().slice(0, 10);
 }
+
+export function getCalendarWeekMonday(date: string): string {
+  const cur = new Date(`${date}T12:00:00Z`);
+  const day = cur.getUTCDay();
+  const diff = (day === 0 ? -6 : 1) - day;
+  cur.setUTCDate(cur.getUTCDate() + diff);
+  return cur.toISOString().slice(0, 10);
+}
+
+export function calendarDateRange(start: string, end: string, limit = 366): string[] {
+  if (!start || !end || start > end) return [];
+  const dates: string[] = [];
+  let current = start;
+  while (current <= end && dates.length <= limit) {
+    dates.push(current);
+    current = shiftCalendarDate(current, 1);
+  }
+  return dates;
+}
